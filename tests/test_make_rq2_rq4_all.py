@@ -137,14 +137,15 @@ def _toy_tables():
     return t
 
 
-@pytest.mark.parametrize("profile,full,column", [("paper", 190, 90), ("thesis", 155, 75)])
+@pytest.mark.parametrize("profile,full,column", [("paper", 190, 90), ("thesis", 152, 75)])
 def test_qd232_print_width_and_min_lettering(tmp_path, profile, full, column):
     man = f.build(_toy_tables(), tmp_path, profile).set_index("figure")
     assert list(man.index)[0] == "fig_rq2_cohorts.pdf"                                # (3) hình từng cohort trước hình gộp
     assert set(man.width_mm) == {full, column}                                         # (5) đúng bề rộng in
     assert (man.min_font_pt >= 7).all()                                                # (5) không chữ nào dưới 7 pt
-    assert man.caption.str.contains("2, 3, 5").all() and man.caption.str.contains("20").all()                  # (2)
-    assert man.caption.str.contains("Holm").all()
+    assert man.caption.str.contains("20").all()                                                                 # (2)
+    stat = man.drop(index="fig_rq4_gamma.pdf").caption                                 # γ là số đếm qua mọi k, không có vạch lỗi
+    assert stat.str.contains("2, 3, 5").all() and stat.str.contains("Holm").all()
     pooled = man.loc[sorted(f.POOLED_FIGS)].caption
     assert pooled.str.contains("GPL570").all() and pooled.str.contains("IVW").all()
 
@@ -180,3 +181,15 @@ def test_qd232_lettering_check_rejects_small_text():
     with pytest.raises(SystemExit):
         f.check_lettering(fig)
     plt.close(fig)
+
+
+@pytest.mark.parametrize("profile", ["paper", "thesis"])
+def test_qd232_gamma_caption_has_no_error_bar_or_k_mean_sentence(profile):
+    """Hình γ là số đếm, không có vạch lỗi và không lấy trung bình theo k: chú thích không mang câu chung của QĐ232 (2)."""
+    from scripts import make_rq2_rq4_figures as F
+    cap = F.caption("fig_rq4_gamma.pdf", profile)
+    assert F.TEXT[profile]["cap_common"] not in cap
+    assert F.TEXT[profile]["cap_gamma"] in cap
+    for name in F.FIGURES:
+        if name != "fig_rq4_gamma.pdf":
+            assert F.TEXT[profile]["cap_common"] in F.caption(name, profile)

@@ -12,7 +12,7 @@ cùng cách của check_figure_lettering.py ở kho survey: đọc cỡ chữ c�
 
 Hai bộ cấu hình (--profile):
   paper   tiếng Anh, bề rộng 190 mm (toàn trang) hoặc 90 mm (một cột), phông mặc định của matplotlib  [mặc định; dùng trong make_rq2_rq4_all]
-  thesis  tiếng Việt, bề rộng 155 mm (toàn trang) hoặc 75 mm, Times New Roman, dấu phẩy thập phân (Review 04/12 Mục 5.3, Bảng 4)
+  thesis  tiếng Việt, bề rộng 152 mm (toàn trang, 	extwidth của mẫu uit-thesis là 6 in = 152,4 mm) hoặc 75 mm, Times New Roman, dấu phẩy thập phân (Review 04/12 Mục 5.3, Bảng 4)
 Hình chèn vào văn bản ở đúng bề rộng đã vẽ (không co giãn), nên cỡ chữ in đúng bằng cỡ chữ trong hình.
 
     python scripts/make_rq2_rq4_figures.py --tables results/survey_v2 [--profile thesis --out RQ2_RQ4_figures_thesis]
@@ -72,6 +72,7 @@ TEXT = {
         "y_share": "share of runs", "not_pooled": "not pooled", "pool": "pool", "decimal": ".",
         "cap_common": "Values are means over k ∈ {2, 3, 5} and 20 runs (5 splits × 4 nested subsets). Error bars are two-sided 95 % CIs and "
                       "descriptive; the decisions on H2 and H2c use one-sided tests with Holm correction.",
+        "cap_gamma": "Counts are over 20 runs (5 splits × 4 nested subsets); the figure has no error bars and is not used for any decision.",
         "cap_pool": " Pooled over the three GPL570 cohorts by inverse-variance weighting (IVW, filled) and equal weights (open).",
         "caps": {"fig_rq2_cohorts.pdf": "Δ AUROC of MVP versus target-only for each target cohort (Δ ± 1.96 SE from the two-level bootstrap); "
                                         "GSE42127 (GPL6884) is reported separately and not pooled.",
@@ -97,6 +98,7 @@ TEXT = {
         "y_share": "tỉ lệ lần chạy", "not_pooled": "không gộp", "pool": "pool", "decimal": ",",
         "cap_common": "Giá trị là trung bình theo k ∈ {2, 3, 5} và qua 20 lần chạy (5 lần chia × 4 tập con). Vạch lỗi là KTC 95 % hai phía, "
                       "chỉ mang tính mô tả; quyết định về H2 và H2c dùng kiểm định một phía với hiệu chỉnh Holm.",
+        "cap_gamma": "Đếm qua 20 lần chạy (5 lần chia × 4 tập con); hình không có vạch lỗi và không dùng cho quyết định nào.",
         "cap_pool": " Gộp ba cohort GPL570 theo IVW (điểm đặc) và theo trọng số bằng nhau (điểm rỗng).",
         "caps": {"fig_rq2_cohorts.pdf": "Δ AUROC giữa MVP và target-only theo cohort (Δ ± 1,96 SE từ bootstrap hai tầng); GSE42127 (GPL6884) "
                                         "được báo cáo riêng, không gộp.",
@@ -110,7 +112,7 @@ TEXT = {
 }
 LABEL = TEXT["paper"]["comp"]           # tên cũ (93bf8f8), giữ cho test và cho script gọi
 DECOMP = TEXT["paper"]["decomp"]
-WIDTH_MM = {"paper": {"full": 190, "column": 90}, "thesis": {"full": 155, "column": 75}}
+WIDTH_MM = {"paper": {"full": 190, "column": 90}, "thesis": {"full": 152, "column": 75}}
 # (bề rộng, chiều cao mm theo profile paper; thesis co theo tỉ lệ bề rộng)
 SIZE = {"fig_rq2_cohorts.pdf": ("column", 62), "fig_rq2_comparisons.pdf": ("full", 92), "fig_rq2_decomposition.pdf": ("full", 62),
         "fig_rq4_h4a.pdf": ("full", 58), "fig_rq4_h4b.pdf": ("column", 62), "fig_rq4_gamma.pdf": ("full", 58)}
@@ -346,6 +348,8 @@ FIGURES = {"fig_rq2_cohorts.pdf": (fig_cohorts, ["rq2_cells"]), "fig_rq2_compari
 
 def caption(name: str, profile: str) -> str:
     T = TEXT[profile]
+    if name == "fig_rq4_gamma.pdf":                                   # đếm γ, không có trung bình theo k hay vạch lỗi
+        return T["caps"][name] + " " + T["cap_gamma"]
     return T["caps"][name] + " " + T["cap_common"] + (T["cap_pool"] if name in POOLED_FIGS else "")
 
 

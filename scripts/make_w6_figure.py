@@ -3,7 +3,7 @@ và pooled (C3), theo cohort và n_T.
 
 Chỉ vẽ lại số đã có: mỗi điểm là một giá trị Δ_s của w6_split_values.csv; dấu gạch là trung bình (mean_delta của w6_cells.csv); nhãn
 của ô lấy nguyên từ w6_cells.csv. Không tính lại thống kê. Cùng quy tắc chữ của QĐ232 (make_rq2_rq4_figures.py): đúng bề rộng in,
-không chữ nào dưới 7 pt; profile thesis (tiếng Việt, 155 mm, Times New Roman) hoặc paper (tiếng Anh, 190 mm).
+không chữ nào dưới 7 pt; profile thesis (tiếng Việt, 152 mm, Times New Roman) hoặc paper (tiếng Anh, 190 mm).
 
     python scripts/make_w6_figure.py --input <W6_tables/ hoặc w6_tables_<commit>_results.zip> [--profile thesis] [--out W6_figures]
 

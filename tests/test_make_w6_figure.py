@@ -38,7 +38,7 @@ def test_positions_cover_eleven_cells():
     assert len(pos) == 11 and ("gse10245", "20") not in pos
 
 
-@pytest.mark.parametrize("profile,width", [("thesis", 155), ("paper", 190)])
+@pytest.mark.parametrize("profile,width", [("thesis", 152), ("paper", 190)])
 def test_figure_width_lettering_and_platform_label(tmp_path, profile, width):
     import matplotlib.pyplot as plt
     from matplotlib.text import Text
