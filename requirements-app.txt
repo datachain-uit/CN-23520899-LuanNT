@@ -1,0 +1,4 @@
+# Ứng dụng minh hoạ (QĐ339): cài thêm trên môi trường của requirements.txt
+#   pip install -r requirements.txt -r requirements-app.txt
+streamlit==1.68.0
+matplotlib==3.11.0

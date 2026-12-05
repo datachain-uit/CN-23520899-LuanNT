@@ -64,6 +64,34 @@ Notebook chạy trên Kaggle/Colab: clone kho ở đúng commit rồi dùng `scr
 | `experiment-data-perm/` | dữ liệu permutation test v3 |
 | `results/` | kết quả theo phase |
 
+## Demo: ứng dụng minh hoạ RQ2 (QĐ339, nhánh `demo`)
+
+Ứng dụng Streamlit chạy cục bộ, chỉ dùng CPU, không cần mạng. Đây là ứng dụng minh hoạ kết quả nghiên cứu, không phải công cụ chẩn đoán.
+
+- **Kết quả:** AUROC trung bình qua 20 lần chạy của MVP, target-only, select-on-source, pooled và panel IHC cùng kích thước, theo cohort, n_T và k. Số được đọc từ kết quả đã khoá, không tính lại. Kèm hình Δ (MVP − target-only) theo n_T.
+- **Chạy lại một lần chạy:** gọi `run_arms` của `scripts/run_rq2_mvp.py` cho một khoá (cohort, lần chia, tập con, n_T, k), với hai nhánh target-only và MVP. Hiển thị hai panel (π_j, w_j, γ được chọn, gen chung) và AUROC trên Te_T.
+- **Dự đoán theo bệnh nhân:** nhãn thật, P(LUSC) của từng nhánh và giá trị z (theo L_T) của các gen trong panel.
+
+Cài và chạy từ gốc kho:
+
+```powershell
+pip install -r requirements.txt -r requirements-app.txt
+$env:KLTN_DATA_ROOT = "D:\KLTN\20_Du-lieu\experiment-data-v3"   # dữ liệu đã xử lý và fewshot_splits.csv
+$env:KLTN_RQ2_RESULTS = "D:\path\rq2_mvp_1b7c021_results.zip"    # kết quả đã khoá (zip hoặc thư mục RQ2_mvp)
+python -m streamlit run app/app.py
+```
+
+Mở thẳng một khoá bằng tham số trên URL, ví dụ `http://localhost:8501/?cohort=gse37745&n_t=5&k=5&split=0&subset=0&trang=2&chay=1` (`trang` 1–3, `chay=1` chạy lại ngay). Ba ảnh màn hình ở `app/screenshots/`.
+
+Kiểm chấp nhận, gồm (a)–(d) của Review 04/12 Bảng 9:
+
+```powershell
+$env:KLTN_RQ2_TABLES = "D:\path\rq2_rq4_all_93bf8f8_results.zip"   # cho (c): rq2_cells.csv
+python -m pytest tests/test_app_acceptance.py
+```
+
+Thiếu biến môi trường thì các test cần dữ liệu thật bị bỏ qua và in lý do.
+
 ## Survey v3.1 (E0–E7, dùng chung với RQ1 khoá luận) — 29/10/2026 (QĐ15, QĐ18–QĐ20)
 
 v3.1 = gói v3 (26/10) ghép lên HEAD `2508a2a` của đội code: giữ `dataset_path()`, `dataset_seed_id()`, `build_v3_splits.py`
