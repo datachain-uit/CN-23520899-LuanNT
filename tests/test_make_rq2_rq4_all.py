@@ -124,3 +124,72 @@ def test_build_writes_all_figures(tmp_path):
     assert sorted(man.figure) == sorted(f.FIGURES)
     for name in f.FIGURES:
         assert (tmp_path / name).read_bytes()[:4] == b"%PDF"
+
+
+# ------------------------------------------------------------------------------------------------- QĐ232 (Review 20/11, Y119)
+def _toy_tables():
+    t = {"rq2_pooled": _pooled(list(f.LABEL)), "rq2_h2b": _pooled(["ihc_2", "ihc_4"], nts=("5", "10")).iloc[:0],
+         "decomp": _pooled(list(f.DECOMP)), "h4a": _pooled(["mvp_vs_target_only", "mvp_vs_pooled"]),
+         "h4b": _pooled(["h4b_mvp_shuffled_vs_target_only"])}
+    t["rq2_cells"] = pd.DataFrame({"cohort": ["gse10245"] * 3 + ["gse42127"] * 3, "comparison": "target_only",
+                                   "n_t": ["5", "10", "pool"] * 2, "delta": 0.01, "se": 0.005})
+    t["gamma"] = pd.DataFrame({"cohort": "a", "rule": ["m5_pos", "m5_cv"], "n_t": "5", "k": 2, "gamma": [0.5, 0.0], "n_runs": 20})
+    return t
+
+
+@pytest.mark.parametrize("profile,full,column", [("paper", 190, 90), ("thesis", 152, 75)])
+def test_qd232_print_width_and_min_lettering(tmp_path, profile, full, column):
+    man = f.build(_toy_tables(), tmp_path, profile).set_index("figure")
+    assert list(man.index)[0] == "fig_rq2_cohorts.pdf"                                # (3) hình từng cohort trước hình gộp
+    assert set(man.width_mm) == {full, column}                                         # (5) đúng bề rộng in
+    assert (man.min_font_pt >= 7).all()                                                # (5) không chữ nào dưới 7 pt
+    assert man.caption.str.contains("20").all()                                                                 # (2)
+    stat = man.drop(index="fig_rq4_gamma.pdf").caption                                 # γ là số đếm qua mọi k, không có vạch lỗi
+    assert stat.str.contains("2, 3, 5").all() and stat.str.contains("Holm").all()
+    pooled = man.loc[sorted(f.POOLED_FIGS)].caption
+    assert pooled.str.contains("GPL570").all() and pooled.str.contains("IVW").all()
+
+
+@pytest.mark.parametrize("profile", ["paper", "thesis"])
+def test_qd232_no_internal_labels_and_h4a_threshold_only_vs_target_only(profile):
+    import matplotlib.pyplot as plt
+    from matplotlib.text import Text
+    t = _toy_tables()
+    texts = []
+    for name, (fn, _) in f.FIGURES.items():
+        fig = fn(t, Path(name), profile)
+        texts += [a.get_text() for a in fig.findobj(Text)]
+        if name == "fig_rq4_h4a.pdf":
+            ax_to, ax_pooled = fig.axes[:2]
+            at = lambda ax: [ln for ln in ax.get_lines() if list(ln.get_ydata()) == [0.1, 0.1]]
+            assert len(at(ax_to)) == 1 and not at(ax_pooled)                           # (4)
+        plt.close(fig)
+    joined = " | ".join(texts)
+    for bad in ("m5_pos", "m5_cv", "D3", "h4b", "shuffled vs", "_"):                  # (1)
+        assert bad not in joined.replace("$n_T$", ""), bad
+    assert "GSE42127 (GPL6884" in joined                                               # (3)
+    assert "MVP − select-on-source" in joined and "MVP − pooled" in joined
+    if profile == "thesis":
+        assert "trọng số bằng nhau" in joined and "0,5" in joined                       # tiếng Việt, dấu phẩy thập phân
+
+
+def test_qd232_lettering_check_rejects_small_text():
+    import matplotlib.pyplot as plt
+    fig, ax = plt.subplots()
+    ax.set_title("ok", fontsize=8)
+    ax.set_xlabel("$n_T$", fontsize=8)                                                  # chỉ số dưới ≈ 5,6 pt
+    with pytest.raises(SystemExit):
+        f.check_lettering(fig)
+    plt.close(fig)
+
+
+@pytest.mark.parametrize("profile", ["paper", "thesis"])
+def test_qd232_gamma_caption_has_no_error_bar_or_k_mean_sentence(profile):
+    """Hình γ là số đếm, không có vạch lỗi và không lấy trung bình theo k: chú thích không mang câu chung của QĐ232 (2)."""
+    from scripts import make_rq2_rq4_figures as F
+    cap = F.caption("fig_rq4_gamma.pdf", profile)
+    assert F.TEXT[profile]["cap_common"] not in cap
+    assert F.TEXT[profile]["cap_gamma"] in cap
+    for name in F.FIGURES:
+        if name != "fig_rq4_gamma.pdf":
+            assert F.TEXT[profile]["cap_common"] in F.caption(name, profile)
