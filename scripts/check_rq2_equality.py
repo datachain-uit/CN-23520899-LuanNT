@@ -6,6 +6,7 @@ So theo khoá (split, subset, n_t, k), năm chỉ số AUROC, BAcc, MCC, log-los
 * select_on_source, pooled: với cùng strategy của e7_per_run.csv.
 
 Mọi dòng đối chứng có k trong lưới của RQ2 phải có mặt ở RQ2, nên phiên chạy dở không qua được cổng; --n-t chỉ dùng khi cố ý giới hạn mức n_T.
+--no-ihc (W6, Review 20/11 Bảng 7 cổng G2): bỏ so sánh ihc_2, ihc_4 khi lần chạy không có nhánh ihc; target_only, select_on_source, pooled giữ nguyên.
 Không đạt: thoát mã 1, ghi rq2_equality_report.csv để xem dòng nào lệch; dừng và báo cáo, không sửa tay (QĐ51).
 
     python scripts/check_rq2_equality.py
@@ -40,6 +41,7 @@ def parse_args(argv=None):
     ap.add_argument("--e1b-dir", default="E1b")
     ap.add_argument("--e7-dir", default="E7")
     ap.add_argument("--n-t", nargs="+", default=None, help="chỉ so các mức n_T này; mặc định mọi mức có trong đối chứng")
+    ap.add_argument("--no-ihc", action="store_true", help="không so ihc_2, ihc_4 (W6: lần chạy không có nhánh ihc)")
     return ap.parse_args(argv)
 
 
@@ -79,7 +81,7 @@ def compare_arm(cohort: str, arm: str, reference: str, own: pd.DataFrame, ref: p
     return rows
 
 
-def compare_cohort(cohort: str, rq2: pd.DataFrame | None, e1b: pd.DataFrame | None, e7: pd.DataFrame | None, n_t) -> list[dict]:
+def compare_cohort(cohort: str, rq2: pd.DataFrame | None, e1b: pd.DataFrame | None, e7: pd.DataFrame | None, n_t, ihc: bool = True) -> list[dict]:
     missing = [name for name, frame in (("rq2", rq2), ("e1b", e1b), ("e7", e7)) if frame is None]
     if missing:
         return [{"cohort": cohort, "arm": "", "reference": "", "status": "missing_file", "note": name} for name in missing]
@@ -89,7 +91,7 @@ def compare_cohort(cohort: str, rq2: pd.DataFrame | None, e1b: pd.DataFrame | No
     k_grid = set(mvp.k)
     target = mvp[(mvp.gamma_rule == "fixed") & (mvp.gamma == 0) & (mvp.prefilter_space == "target")]
     rows = compare_arm(cohort, "target_only", "e1b", target, e1b[(e1b.method == "l1_lr") & e1b.k.isin(k_grid)])
-    for method in ("ihc_2", "ihc_4"):
+    for method in (("ihc_2", "ihc_4") if ihc else ()):
         rows += compare_arm(cohort, method, "e1b", rq2[rq2.method == method], e1b[e1b.method == method])
     for method in ("select_on_source", "pooled"):
         rows += compare_arm(cohort, method, "e7", rq2[rq2.method == method], e7[(e7.strategy == method) & e7.k.isin(k_grid)])
@@ -105,7 +107,7 @@ def main(argv=None) -> int:
     rows = []
     for name in args.datasets:
         rows += compare_cohort(name, _read(root / args.rq2_dir / name / "rq2_mvp_per_run.csv"), _read(root / args.e1b_dir / name / "e1b_per_run.csv"),
-                               _read(root / args.e7_dir / name / "e7_per_run.csv"), args.n_t)
+                               _read(root / args.e7_dir / name / "e7_per_run.csv"), args.n_t, ihc=not args.no_ihc)
     columns = ["cohort", "arm", "reference", *KEY, "max_abs_diff", "worst_metric", "status", "note"]
     report = pd.DataFrame(rows).reindex(columns=columns)
     (root / args.rq2_dir).mkdir(parents=True, exist_ok=True)

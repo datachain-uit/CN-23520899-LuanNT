@@ -93,7 +93,7 @@ def test_merge_e2e3(tmp_path, monkeypatch):
     assert not (out / "e3_wrapper_evals.csv").exists()                                                   # tệp rỗng bị bỏ qua, không lỗi
     e3 = pd.read_csv(out / "e3_scaling_n.csv")
     assert e3.method.tolist() == ["f_test", "l1_lr", "relieff"] and set(e3.session) == {"E2_E3_p1", "E2_E3_p2", "E2_E3_p3"}
-    cfg = json.loads((out / "config.json").read_text())
+    cfg = json.loads((out / "config.json").read_text(encoding="utf-8"))
     assert cfg["sources_commit_hash"] == "abc" and cfg["calibration_ok"] is True and "commit_hash" in cfg   # stamp bằng provenance
     assert (out / "machine_config.json").exists()
     (root / "E2_E3_p2" / "config.json").write_text(json.dumps({"traceable": True, "calibration_ok": False, "commit_hash": "abc", **new_fields}))
@@ -231,11 +231,11 @@ def test_rq2_early_job_uses_script_defaults_and_needs_no_restore():
 
 def test_rq2_notebook_clones_rq2_branch_and_survey_notebooks_stay_on_survey_branch():
     """Code MVP ở nhánh rq2-mvp của repo cá nhân; notebook survey phải giữ repo và nhánh cũ để tái lập số liệu đã chốt."""
-    for name in ("kaggle_rq2_early.ipynb", "kaggle_rq2_mvp.ipynb", "kaggle_rq1_sensitivity_b.ipynb", "kaggle_rq4_h4b_noihc.ipynb", "kaggle_qd182_d3_shuffled.ipynb"):
+    for name in ("kaggle_rq2_early.ipynb", "kaggle_rq2_mvp.ipynb", "kaggle_rq1_sensitivity_b.ipynb", "kaggle_rq4_h4b_noihc.ipynb", "kaggle_qd182_d3_shuffled.ipynb", "kaggle_w6_mvp_20.ipynb"):
         rq2 = _config_source(REPO / "notebooks" / "kaggle" / name)
         assert "REPO_BRANCH = 'rq2-mvp'" in rq2 and "REPO_URL = 'https://github.com/datachain-uit/CN-23520899-LuanNT.git'" in rq2
     for exp in mk.EXPERIMENTS:
-        if exp.file not in ("kaggle_rq2_early.ipynb", "kaggle_rq2_mvp.ipynb", "kaggle_rq1_sensitivity_b.ipynb", "kaggle_rq4_h4b_noihc.ipynb", "kaggle_qd182_d3_shuffled.ipynb"):
+        if exp.file not in ("kaggle_rq2_early.ipynb", "kaggle_rq2_mvp.ipynb", "kaggle_rq1_sensitivity_b.ipynb", "kaggle_rq4_h4b_noihc.ipynb", "kaggle_qd182_d3_shuffled.ipynb", "kaggle_w6_mvp_20.ipynb"):
             other = _config_source(REPO / "notebooks" / "kaggle" / exp.file)
             assert "REPO_BRANCH = 'survey-v2-code'" in other and "REPO_URL = 'https://github.com/datachain-uit/RNA-Seq-FS-Survey.git'" in other, exp.file
     assert "REPO_BRANCH = 'survey-v2-code'" in _config_source(REPO / "notebooks" / "kaggle_survey_v3_runner.ipynb")
@@ -342,9 +342,10 @@ def _code_cells(path: Path) -> list[str]:
     return ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code"]
 
 
-def test_rq2_mvp_notebook_has_pip_pins_installed_before_any_import():
+@pytest.mark.parametrize("name", ["kaggle_rq2_mvp.ipynb", "kaggle_w6_mvp_20.ipynb"])
+def test_rq2_mvp_notebook_has_pip_pins_installed_before_any_import(name):
     """QĐ70: PIP_PINS ở ô cấu hình (mặc định rỗng); Gate 2 cài đúng ==phiên bản trước khi import numpy/pandas/scipy/sklearn."""
-    cells = _code_cells(REPO / "notebooks" / "kaggle" / "kaggle_rq2_mvp.ipynb")
+    cells = _code_cells(REPO / "notebooks" / "kaggle" / name)
     assert "\nPIP_PINS = {}" in cells[0]
     gate2 = next(c for c in cells if c.startswith("# Gate 2"))
     install, imports = gate2.index("if PIP_PINS:"), gate2.index("for mod in (")
@@ -352,7 +353,7 @@ def test_rq2_mvp_notebook_has_pip_pins_installed_before_any_import():
     assert not any("import numpy" in c or "import pandas" in c for c in cells[:2])
 
 
-@pytest.mark.parametrize("exp", [e for e in mk.EXPERIMENTS if e.file != "kaggle_rq2_mvp.ipynb"], ids=lambda e: e.file)
+@pytest.mark.parametrize("exp", [e for e in mk.EXPERIMENTS if e.file not in ("kaggle_rq2_mvp.ipynb", "kaggle_w6_mvp_20.ipynb")], ids=lambda e: e.file)
 def test_other_notebooks_have_no_pip_pins(exp):
     assert not any("PIP_PINS" in c for c in _code_cells(REPO / "notebooks" / "kaggle" / exp.file))
 
@@ -386,3 +387,61 @@ def test_qd182_job_runs_d3_with_the_rq4_shuffle_on_the_e7_grid():
     rq4 = _load(REPO / kj.JOBS["rq4_h4b_noihc"].shards[0][0]).parse_args(kj.JOBS["rq4_h4b_noihc"].shards[0][1:])
     assert rq4.shuffle_source_labels and rq4.datasets == a.datasets and rq4.source == a.source   # cùng nguồn, cùng hoán vị mỗi cohort
     assert job.outputs == [f"RQ2_d3_shuffled/{d}" for d in kj.GEO] and job.restore_from == [] and job.requires == []
+
+
+# ------------------------------------------------------------------ W6 (Review 20/11 Bảng 7, QĐ234; lịch QĐ335)
+def test_w6_job_matches_review_table_7(monkeypatch, tmp_path):
+    """Lệnh đúng Bảng 7: 4 cohort, k ∈ {2, 3, 4, 5, 10}, γ ∈ {0; 0,5; 1; 2}, γ theo CV, n_T ∈ {5, 10, 20}, nhánh mvp và d3, bản chia 20 lần,
+    không --save-scores, đầu ra RQ2_mvp_20; G2 ở bước verify với B1_E1b_20, B1_E7_20, bỏ IHC; ghim phiên bản như rq2_mvp."""
+    monkeypatch.setenv("KLTN_DATA_ROOT", str(tmp_path))
+    job = kj.JOBS["w6_mvp_20"]
+    assert len(job.shards) == 1 and job.outputs == [f"RQ2_mvp_20/{d}" for d in kj.GEO]
+    a = _load(REPO / job.shards[0][0]).parse_args(kj.render(job.shards[0])[1:])
+    assert a.datasets == list(kj.GEO) and a.k == [2, 3, 4, 5, 10] and a.gamma == [0.0, 0.5, 1.0, 2.0] and a.gamma_rule == "cv"
+    assert a.n_t == ["5", "10", "20"] and a.arms == ["mvp", "d3"] and not a.save_scores and a.out == "RQ2_mvp_20"
+    assert a.splits_root.as_posix().endswith("results/survey_v2/W6_splits_20") and a.n_jobs == 4
+    assert job.gates == [["scripts/check_rq2_equality.py", "--rq2-dir", "RQ2_mvp_20", "--e1b-dir", "B1_E1b_20", "--e7-dir", "B1_E7_20",
+                          "--n-t", "5", "10", "20", "--no-ihc"]]
+    gate = _load(REPO / "scripts" / "check_rq2_equality.py").parse_args(job.gates[0][1:])
+    assert gate.no_ihc and gate.n_t == ["5", "10", "20"]
+    assert set(job.pin_versions) == {f"B1_E1b_20/{d}/config.json" for d in kj.GEO} | {f"B1_E7_20/{d}/config.json" for d in kj.GEO}
+    assert job.restore_from[0] == "rq2_mvp"
+    assert {d: h[:16] for d, h in kj.W6_SPLITS_SHA256.items()} == {"gse10245": "fac02157021713f7", "gse30219": "2697bd76fcbcf4dc",
+                                                                   "gse37745": "d440d79199e5b2d6", "gse42127": "95eb914a60d07f2c"}
+    dst = {d for _, d, _ in job.stage}
+    assert dst == {f"W6_splits_20/{d}/fewshot_splits.csv" for d in kj.GEO} | {f"RQ2_mvp_20/{d}/rq2_source_pi.csv" for d in kj.GEO}
+
+
+def _stage_job(tmp_path, monkeypatch, payload=b"a,b\n1,2\n"):
+    import hashlib
+    monkeypatch.setenv("KLTN_DATA_ROOT", str(tmp_path))
+    root = kj.results_root()
+    (root / "src").mkdir(parents=True)
+    (root / "src" / "f.csv").write_bytes(payload)
+    good = hashlib.sha256(payload).hexdigest()
+    return root, kj.Job("x", "b", "w", shards=[["-c", "pass"]], outputs=[], stage=[("src/f.csv", "dst/sub/f.csv", good)])
+
+
+def test_stage_copies_verified_file_and_keeps_identical_target(tmp_path, monkeypatch):
+    root, job = _stage_job(tmp_path, monkeypatch)
+    assert kj.stage_inputs(job) == [] and (root / "dst" / "sub" / "f.csv").read_bytes() == (root / "src" / "f.csv").read_bytes()
+    assert kj.stage_inputs(job) == []                                   # chạy lại phiên: đích đúng mã, giữ nguyên
+
+
+def test_stage_refuses_wrong_source_and_never_overwrites_wrong_target(tmp_path, monkeypatch):
+    root, job = _stage_job(tmp_path, monkeypatch)
+    bad = kj.Job("x", "b", "w", shards=[], outputs=[], stage=[("src/f.csv", "dst/f.csv", "0" * 64)])
+    assert kj.stage_inputs(bad) and not (root / "dst" / "f.csv").exists()
+    (root / "dst" / "sub").mkdir(parents=True)
+    (root / "dst" / "sub" / "f.csv").write_bytes(b"khac")
+    problems = kj.stage_inputs(job)
+    assert problems and "không ghi đè" in problems[0] and (root / "dst" / "sub" / "f.csv").read_bytes() == b"khac"
+    missing = kj.Job("x", "b", "w", shards=[], outputs=[], stage=[("src/none.csv", "dst/n.csv", "0" * 64)])
+    assert "thiếu" in kj.stage_inputs(missing)[0]
+
+
+def test_cmd_run_stops_with_code_2_when_staging_fails(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("KLTN_DATA_ROOT", str(tmp_path))
+    job = kj.Job("x", "b", "w", shards=[["-c", "raise SystemExit(9)"]], outputs=[], stage=[("src/none.csv", "dst/n.csv", "0" * 64)])
+    assert kj.cmd_run(job, None, tmp_path / "logs") == 2
+    assert "CHÉP ĐẦU VÀO KHÔNG ĐẠT" in capsys.readouterr().out

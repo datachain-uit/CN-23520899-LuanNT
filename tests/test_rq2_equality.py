@@ -194,3 +194,17 @@ def test_real_scripts_pass_the_gate_end_to_end(tmp_path_factory, monkeypatch):
     importlib.import_module("run_survey_e7_transfer_naive").main([*common, "--strategies", "select_on_source", "pooled"])
     importlib.import_module("run_rq2_mvp").main([*common, "--gamma", "0", "1", "--out", "RQ2_mvp"])
     assert _gate().main(["--results-root", str(root / "results" / "survey_v2"), "--datasets", COHORT, "--n-t", "5"]) == 0
+
+
+def test_no_ihc_option_skips_ihc_only(tmp_path):
+    """W6 (Review 20/11 Bảng 7, cổng G2): lần chạy không có nhánh ihc; --no-ihc bỏ hai so sánh IHC, ba so sánh còn lại giữ nguyên."""
+    paths = _write(tmp_path)
+    rq2 = pd.read_csv(paths["rq2"], dtype={"n_t": str})
+    rq2[~rq2.method.str.startswith("ihc")].to_csv(paths["rq2"], index=False)
+    assert _run(tmp_path) == 1                                            # không có tuỳ chọn: thiếu dòng IHC là không đạt
+    gate = _gate()
+    assert gate.main(["--results-root", str(tmp_path), "--datasets", COHORT, "--no-ihc"]) == 0
+    report = pd.read_csv(tmp_path / "RQ2_mvp" / "rq2_equality_report.csv", dtype={"n_t": str})
+    assert report.groupby("arm").size().to_dict() == {"pooled": 4, "select_on_source": 4, "target_only": 4}
+    _edit(paths["rq2"], "method == 'pooled' and n_t == '5' and k == 2", "auroc", 1e-9)
+    assert gate.main(["--results-root", str(tmp_path), "--datasets", COHORT, "--no-ihc"]) == 1   # vẫn chặn sai khác ở nhánh còn lại

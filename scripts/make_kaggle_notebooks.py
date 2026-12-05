@@ -42,7 +42,7 @@ class Experiment:
     order: str          # hướng dẫn thứ tự phiên (markdown)
     repo_branch: str | None = None   # nhánh clone nếu khác runner (bài 2: rq2-mvp); notebook survey giữ nhánh của runner
     repo_url: str | None = None      # repo clone nếu khác runner (bài 2: repo cá nhân); notebook survey giữ repo của runner
-    pip_pins: bool = False           # QĐ70: biến PIP_PINS ở ô cấu hình, Gate 2 cài ==phiên bản trước mọi import (chỉ rq2_mvp)
+    pip_pins: bool = False           # QĐ70: biến PIP_PINS ở ô cấu hình, Gate 2 cài ==phiên bản trước mọi import (rq2_mvp, w6_mvp_20)
 
 
 PIP_PINS_CFG = ("PIP_PINS = {}                  # QĐ70: rỗng = giữ thư viện của image; khi `run` dừng mã 2 vì lệch phiên bản, "
@@ -196,6 +196,18 @@ EXPERIMENTS = [
         "Một phiên, không cần khôi phục output. Kaggle Input: **experiment-data-v3** (bản mới nhất). "
         "Push nhánh và ghim `REPO_COMMIT` trước khi chạy.",
         repo_branch="rq2-mvp", repo_url="https://github.com/datachain-uit/CN-23520899-LuanNT.git"),
+    Experiment(
+        "kaggle_w6_mvp_20.ipynb", "Bài 2 — W6: MVP trên 20 lần chia của B1 (Review 20/11 Bảng 7, QĐ234)",
+        "MVP (m5_pos, m5_cv, γ cố định, γ = 0 hai không gian gen), select-on-source, pooled trên 20 lần chia của B1 (seed 42–61), "
+        "4 cohort, n_T ∈ {5, 10, 20}, k ∈ {2, 3, 4, 5, 10}; không nhánh ihc, không điểm từng mẫu → `RQ2_mvp_20/<cohort>/`. "
+        "Trước khi chạy, `kaggle_jobs.py` chép bản chia 20 lần vào `W6_splits_20/<cohort>/fewshot_splits.csv` và π của RQ2 vào "
+        "`RQ2_mvp_20/<cohort>/rq2_source_pi.csv`, kiểm SHA-256 từng tệp.\n"
+        "Nghiệm thu: `JOB_OK`; config.json traceable; cổng G2 `RQ2_mvp_20/rq2_equality_report.csv` toàn `ok`. Cổng G1 và bảng sinh ở máy "
+        "cá nhân bằng `scripts/make_w6_tables.py` (đã commit trước khi chạy). Cổng không đạt: dừng và báo cáo, không sửa tay.",
+        ["w6_mvp_20"],
+        "Một phiên. Khôi phục đúng thứ tự: output `rq2_mvp` (`rq2_mvp_1b7c021_results.zip`) rồi `b1_results.zip` của survey (B1_splits, "
+        "B1_E1b_20, B1_E7_20; trùng kho survey c6dc186). Push nhánh và ghim `REPO_COMMIT` trước khi chạy.",
+        repo_branch="rq2-mvp", repo_url="https://github.com/datachain-uit/CN-23520899-LuanNT.git", pip_pins=True),
 ]
 
 JOB_LINE_PREFIX = "JOB = "

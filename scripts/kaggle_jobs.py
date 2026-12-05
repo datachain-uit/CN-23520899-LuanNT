@@ -37,13 +37,17 @@ Review 07/11/2026: việc `rq2_mvp` chạy RQ2 trên 4 cohort; `gates` là các 
 Review 08/11/2026 (QĐ70): `pin_versions` — trước khi chạy, numpy, pandas, scipy, scikit-learn của phiên phải trùng trường
 versions trong config.json của E1b, E7 đã khôi phục; lệch thì dừng mã 2 và in lệnh pip install == cần chạy.
 Review 08/11/2026 (QĐ53b, Mục 8.5): việc `rq1_sens_b` cho độ nhạy RQ1 phần (b); không cần khôi phục output nào.
+Review 20/11/2026 (QĐ234; lịch QĐ335): việc `w6_mvp_20` chạy MVP trên 20 lần chia của B1 (W6). `stage` chép tệp đầu vào vào đúng chỗ
+script đọc, kiểm SHA-256 trước và sau khi chép; sai mã băm thì dừng mã 2. Cổng G2 ở bước verify; G1 ở scripts/make_w6_tables.py.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -62,6 +66,22 @@ GPL570 = tuple(C.WRAPPER_DATASETS)
 IHC_GENES = ("NKX2-1", "TP63", "NAPSA", "KRT5")
 RQ1_BAS_DATASET = "gse30219_bas"       # biến thể độ nhạy (scripts/build_gse30219_bas.py), không thuộc C.DATASETS
 RQ1_FTEST_P0 = 2000
+# W6 (Review 20/11 Bảng 7, QĐ234): bản chia 20 lần của B1 (kho survey c6dc186, results/survey_v2/B1_splits/<cohort>/fewshot_splits_20.csv)
+# và π của lần chạy RQ2 chính (rq2_mvp_1b7c021_results.zip). Mã đầy đủ; 16 ký tự đầu của bản chia trùng Bảng 7.
+W6_SPLITS_DIR = "W6_splits_20"
+W6_OUT = "RQ2_mvp_20"
+W6_SPLITS_SHA256 = {
+    "gse10245": "fac02157021713f75eaf9dd35dc0b8729e5b92cdd9f01355b356834bce35dacb",
+    "gse30219": "2697bd76fcbcf4dc461ce40f3c175eeeba377b835ad249abbd33a8bf9a235dc9",
+    "gse37745": "d440d79199e5b2d6317e4c990cc4012c51239d21d1347d7d0fcd73fc8cbee649",
+    "gse42127": "95eb914a60d07f2c8bb8c7dd5818b013c7189c6cc8630b959e147cd1744ba74a",
+}
+RQ2_PI_SHA256 = {
+    "gse10245": "3ab0bb154fbbe4f73abb65c4739e433c20e78833c83387b73070f1656ca08c6f",
+    "gse30219": "67a48aa1386348b90fa9e5639e13f062e1da6f369b6d678f29124f5793139a1a",
+    "gse37745": "d07cb643f0dcb312a9d453eb83750101f0b27ef2fb51a9e0886d4e60c8b3edf7",
+    "gse42127": "2a692f474c5b77a9f3cd1ee4617a39fa40619cd18029c339a444024ccafbd018",
+}
 
 
 def _published_panel_methods() -> list[str]:
@@ -94,6 +114,7 @@ class Job:
     requires_cfg: list = field(default_factory=list)  # (config.json tương đối, khoá, giá trị): bằng nhau, hoặc thuộc danh sách
     gates: list = field(default_factory=list)       # lệnh chạy ở bước verify (mỗi phần tử: list đối số sau "python"); thoát khác 0 là không đạt
     pin_versions: list = field(default_factory=list)  # config.json tham chiếu (tương đối results/survey_v2): PINNED_PACKAGES của phiên phải trùng trường versions (QĐ70)
+    stage: list = field(default_factory=list)       # (nguồn, đích, SHA-256): chép trước khi chạy, cả hai tương đối results/survey_v2 (W6)
     parallel: int = 4
     exclusive: bool = False
     hours: str = ""
@@ -276,6 +297,20 @@ def build_jobs() -> dict[str, Job]:
                  [["scripts/run_rq2_mvp.py", "--datasets", *GEO, "--k", "2", "3", "4", "5", "10", "--n-t", "5", "10", "20",
                    "--arms", "d3", "--shuffle-source-labels", "--save-scores", "--n-jobs", "4", "--out", "RQ2_d3_shuffled"]],
                  [f"RQ2_d3_shuffled/{d}" for d in GEO], parallel=1, hours="~1"))
+    # ----------------------------------------------------------------- W6 (Review 20/11 Bảng 7, QĐ234; lịch QĐ335): MVP trên 20 lần chia của B1
+    J.append(Job("w6_mvp_20", "W6 · 05/12", "W6: MVP (m5_pos, m5_cv, γ cố định, γ = 0 hai không gian gen), select-on-source, pooled trên 20 lần chia "
+                 "của B1 (seed 42–61), n_T ∈ {5, 10, 20}; không nhánh ihc, không điểm từng mẫu. Cổng G2 (bằng nhau với B1_E1b_20, B1_E7_20) ở bước verify",
+                 [["scripts/run_rq2_mvp.py", "--datasets", *GEO, "--k", "2", "3", "4", "5", "10", "--gamma", "0", "0.5", "1", "2",
+                   "--n-t", "5", "10", "20", "--arms", "mvp", "d3", "--splits-root", "{RESULTS}/" + W6_SPLITS_DIR, "--n-jobs", "4", "--out", W6_OUT]],
+                 [f"{W6_OUT}/{d}" for d in GEO],
+                 requires=[f"B1_splits/{d}/fewshot_splits_20.csv" for d in GEO] + [f"RQ2_mvp/{d}/rq2_source_pi.csv" for d in GEO]
+                 + [f"B1_E1b_20/{d}/e1b_per_run.csv" for d in GEO] + [f"B1_E7_20/{d}/e7_per_run.csv" for d in GEO],
+                 restore_from=["rq2_mvp", "(survey c6dc186: b1)"],
+                 stage=[(f"B1_splits/{d}/fewshot_splits_20.csv", f"{W6_SPLITS_DIR}/{d}/fewshot_splits.csv", W6_SPLITS_SHA256[d]) for d in GEO]
+                 + [(f"RQ2_mvp/{d}/rq2_source_pi.csv", f"{W6_OUT}/{d}/rq2_source_pi.csv", RQ2_PI_SHA256[d]) for d in GEO],
+                 gates=[["scripts/check_rq2_equality.py", "--rq2-dir", W6_OUT, "--e1b-dir", "B1_E1b_20", "--e7-dir", "B1_E7_20",
+                         "--n-t", "5", "10", "20", "--no-ihc"]],
+                 pin_versions=[f"B1_E1b_20/{d}/config.json" for d in GEO] + [f"B1_E7_20/{d}/config.json" for d in GEO], parallel=1, hours="3–6"))
     return {j.name: j for j in J}
 
 
@@ -328,6 +363,40 @@ def check_requires(job: Job) -> list[str]:
         if not ok:
             missing.append(f"{rel}: {key} = {value!r}, cần {expected!r} (khôi phục đúng output và đúng thứ tự: {', '.join(job.restore_from)})")
     return missing
+
+
+def file_sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def stage_inputs(job: Job) -> list[str]:
+    """W6: chép từng (nguồn, đích) khi nguồn đúng SHA-256; đích đã có và đúng mã thì giữ (chạy lại phiên); đích sai mã thì không ghi đè.
+    Trả danh sách vấn đề; rỗng = mọi đích đúng mã băm."""
+    root = results_root()
+    problems = []
+    for src_rel, dst_rel, expected in job.stage:
+        src, dst = root / src_rel, root / dst_rel
+        if dst.exists():
+            got = file_sha256(dst)
+            if got != expected:
+                problems.append(f"{dst_rel}: đã có nhưng SHA-256 {got[:16]} khác {expected[:16]} (không ghi đè)")
+            continue
+        if not src.exists():
+            problems.append(f"{src_rel}: thiếu")
+            continue
+        got = file_sha256(src)
+        if got != expected:
+            problems.append(f"{src_rel}: SHA-256 {got[:16]} khác {expected[:16]}")
+            continue
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dst)
+        if file_sha256(dst) != expected:
+            problems.append(f"{dst_rel}: SHA-256 sau khi chép khác {expected[:16]}")
+    return problems
 
 
 PINNED_PACKAGES = ("numpy", "pandas", "scipy", "scikit-learn")
@@ -567,6 +636,8 @@ def cmd_show(job: Job):
         print("config.json cần đạt:", "; ".join(f"{r}: {k} ∋ {v!r}" for r, k, v in job.requires_cfg))
     if job.pin_versions:
         print(f"phiên bản {', '.join(PINNED_PACKAGES)} phải trùng versions của:", ", ".join(job.pin_versions))
+    for src_rel, dst_rel, expected in job.stage:
+        print(f"  [chép trước khi chạy] {src_rel} -> {dst_rel} (SHA-256 {expected[:16]})")
     for s in job.shards:
         print("  python", " ".join(render(s)) if os.environ.get("KLTN_DATA_ROOT") else " ".join(s))
     for s in job.finalize:
@@ -591,6 +662,10 @@ def cmd_run(job: Job, parallel: int | None, log_dir: Path, max_hours: float | No
         if pins:
             print("cài đúng phiên bản rồi chạy lại JOB — notebook rq2_mvp: dán vào ô cấu hình\n  PIP_PINS = " + repr(pins)
                   + "\n  (tương đương pip install " + " ".join(f"{p}=={v}" for p, v in pins.items()) + ")")
+        return 2
+    staged = stage_inputs(job)
+    if staged:
+        print("CHÉP ĐẦU VÀO KHÔNG ĐẠT (sai mã băm hoặc thiếu tệp) — không chạy:\n  " + "\n  ".join(staged))
         return 2
     commit = head_commit()
     deadline = time.time() + max_hours * 3600 if max_hours else None
