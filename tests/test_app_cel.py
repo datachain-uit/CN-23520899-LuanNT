@@ -141,3 +141,64 @@ def test_luad_lusc_samples_exact_match():
                          "Sample_characteristics_ch1_2": ["histology: adeno", "histology: squamous", "histology: large", "histology: adeno x"]},
                         index=pd.Index(["A", "B", "C", "D"], name="sample_id"))
     assert P.luad_lusc_samples(meta) == ["A", "B"]
+
+
+# ------------------------------------------------------------------------------------------------- Task 3: kết quả công đoạn 0–5
+def _fake_stage_dir(d: Path, sample="GSM1") -> Path:
+    d.mkdir(parents=True)
+    (d / "stages.json").write_text(json.dumps({"sample": sample, "n_cells": 12, "mu": 60.0, "sigma": 10.0, "alpha": 0.01,
+                                               "rma_check_max_abs": 0.0, "bg_check_max_rel": 0.0}), encoding="utf-8")
+    pd.DataFrame(np.arange(12.0).reshape(3, 4)).to_csv(d / "image.csv", index=False, header=False)
+    pd.DataFrame({"stage": ["raw", "bg"], "bin_left": [0.0, 0.0], "bin_right": [1.0, 1.0], "count": [3, 4], "ref_count": [3.0, 4.0]}).to_csv(d / "hist.csv", index=False)
+    pd.DataFrame({"which": ["m0", "mu"], "x": [1.0, 2.0], "density": [0.1, 0.2]}).to_csv(d / "kde.csv", index=False)
+    pd.DataFrame({"q": [1.0, 2.0, 3.0]}).to_csv(d / "ref_quantiles.csv", index=False)
+    pd.DataFrame({"probeset": ["p1", "p2"], "value": [8.5, 9.25]}).to_csv(d / "probeset.csv", index=False)
+    pd.DataFrame({"probeset": ["p1"], "probe": [1], "pm_raw": [400.0], "pm_bg": [339.0], "pm_q": [512.0], "pm_log2": [9.0],
+                  "probe_effect": [0.0]}).to_csv(d / "detail.csv", index=False)
+    return d
+
+
+def test_pack_load_roundtrip(tmp_path):
+    from app.cel import stages_io as S
+    out = S.pack_sample(_fake_stage_dir(tmp_path / "raw"), tmp_path / "pkg")
+    assert out == tmp_path / "pkg" / "GSM1"
+    assert S.list_samples(tmp_path / "pkg") == ["GSM1"]
+    st = S.load_sample(tmp_path / "pkg", "GSM1")
+    assert st.meta["mu"] == 60.0
+    np.testing.assert_array_equal(st.image, np.arange(12.0).reshape(3, 4))
+    assert st.probeset.to_dict() == {"p1": 8.5, "p2": 9.25}
+    assert list(st.hist.stage) == ["raw", "bg"] and list(st.kde.which) == ["m0", "mu"]
+    np.testing.assert_array_equal(st.ref_quantiles, [1.0, 2.0, 3.0])
+    assert st.detail.pm_bg.iloc[0] == 339.0
+
+
+def test_load_from_zip(tmp_path):
+    import shutil
+    from app.cel import stages_io as S
+    S.pack_sample(_fake_stage_dir(tmp_path / "raw"), tmp_path / "pkg")
+    (tmp_path / "pkg" / "summary.json").write_text('{"n": 1}', encoding="utf-8")
+    z = shutil.make_archive(str(tmp_path / "bundle"), "zip", tmp_path / "pkg")
+    assert S.list_samples(Path(z)) == ["GSM1"]
+    assert S.load_sample(Path(z), "GSM1").probeset["p2"] == 9.25
+    assert json.loads(S.read_text(Path(z), "summary.json")) == {"n": 1}
+
+
+def test_load_missing_sample(tmp_path):
+    from app.cel import stages_io as S
+    S.pack_sample(_fake_stage_dir(tmp_path / "raw"), tmp_path / "pkg")
+    with pytest.raises(FileNotFoundError, match="GSM9"):
+        S.load_sample(tmp_path / "pkg", "GSM9")
+
+
+@pytest.mark.skipif(not (os.environ.get("KLTN_CEL_REF") and __import__("shutil").which("Rscript")), reason="cần Rscript và KLTN_CEL_REF")
+def test_rscript_smoke(tmp_path):
+    import subprocess
+    ref = sorted(Path(os.environ["KLTN_CEL_REF"]).glob("*.CEL*"))
+    (tmp_path / "ref.txt").write_text("\n".join(map(str, ref[1:4])), encoding="utf-8")
+    (tmp_path / "detail.txt").write_text("", encoding="utf-8")
+    script = Path(__file__).resolve().parents[1] / "app" / "cel" / "rma_stages.R"
+    r = subprocess.run(["Rscript", str(script), "--new", str(ref[0]), "--ref-list", str(tmp_path / "ref.txt"), "--out", str(tmp_path / "out"),
+                        "--detail", str(tmp_path / "detail.txt")], capture_output=True, text=True, timeout=1800)
+    assert r.returncode == 0, r.stderr[-2000:]
+    meta = json.loads((tmp_path / "out" / "stages.json").read_text(encoding="utf-8"))
+    assert meta["rma_check_max_abs"] <= K.TOL_RMA
