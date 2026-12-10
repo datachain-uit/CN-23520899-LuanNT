@@ -30,3 +30,34 @@ def test_font_coverage():
         assert all(ord(ch) in TTFont(d / f"JetBrainsMono-{w}.ttf").getBestCmap() for ch in "GSM_0123456789e-.")
     assert all(ord(ch) in TTFont(d / "SourceSerif4-600.ttf").getBestCmap() for ch in VI)
     assert (d / "OFL.txt").read_text(encoding="utf-8").upper().count("SIL OPEN FONT LICENSE") >= 4
+
+
+def test_theme_from_query():
+    from app import ui
+    assert ui.theme_from_query(None) == "c"
+    assert [ui.theme_from_query(v) for v in ("a", "b", "c")] == ["a", "b", "c"]
+    assert ui.theme_from_query("zz") == "c" and ui.theme_from_query("A") == "c"
+
+
+def test_css_per_theme():
+    from app import ui
+    for k, accent in (("a", "#0f7c85"), ("b", "#1d3557"), ("c", "#4338ca")):
+        s = ui.css(k)
+        assert accent in s and "@font-face" in s and "Be Vietnam Pro" in s and "base64," in s
+
+
+def test_css_has_no_remote_urls():
+    import re
+    from app import ui
+    for k in ("a", "b", "c"):
+        s = ui.css(k)
+        assert not re.search(r"url\(\s*['\"]?https?:", s) and "@import" not in s
+
+
+def test_mpl_style():
+    from app import ui
+    r = ui.mpl_style("b")
+    assert r["font.family"][0] == "Be Vietnam Pro"
+    assert [c["color"] for c in r["axes.prop_cycle"]][:2] == ["#2f5c9e", "#c8553d"]
+    import matplotlib.font_manager as fm
+    assert "Be Vietnam Pro" in {f.name for f in fm.fontManager.ttflist}

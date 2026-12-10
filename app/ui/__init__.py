@@ -1,0 +1,124 @@
+"""Giao diện A · Atlas / B · Journal / C · Lab dashboard (thiết kế: app/ui/DESIGN.md).
+
+Token của ba phong cách → CSS (font tự lưu nhúng base64, không cần mạng) chèn bằng st.html, rcParams matplotlib, và vài
+thành phần HTML nhỏ. Mặc định C; tham số URL `giaodien` ∈ {a, b, c}.
+"""
+
+from __future__ import annotations
+
+import base64
+import html as _html
+import json
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+
+from cycler import cycler
+
+HERE = Path(__file__).resolve().parent
+FONTS = HERE / "fonts"
+DEFAULT = "c"
+
+# Tên family trong CSS cho từng tệp font (family trong fonts.json → tên dùng ở CSS)
+CSS_FAMILY = {"BeVietnamPro": "Be Vietnam Pro", "JetBrainsMono": "JetBrains Mono", "SourceSerif4": "Source Serif 4",
+              "InterGreek": "Inter Greek"}
+# Tên family mà matplotlib đọc từ tệp .ttf (bảng name của font)
+MPL_FAMILY = ["Be Vietnam Pro", "Inter"]
+
+
+@dataclass(frozen=True)
+class Theme:
+    key: str
+    label: str
+    accent: str        # màu nhấn giao diện
+    series1: str       # chuỗi 1: MVP, "sau"
+    series2: str       # chuỗi 2: target-only
+    gray: str          # "trước", chuỗi phụ
+    text: str
+    muted: str
+    bg: str            # nền vùng nội dung
+    surface: str       # nền thẻ / khối
+    sidebar: str
+    border: str
+    heading_font: str
+
+
+THEMES: dict[str, Theme] = {
+    "a": Theme("a", "A · Atlas", "#0f7c85", "#00939e", "#e8590c", "#98a2b3", "#1f2a30", "#5b6b72",
+               "#ffffff", "#ffffff", "#f3f7f8", "#dbe6e8", "'Be Vietnam Pro'"),
+    "b": Theme("b", "B · Journal", "#1d3557", "#2f5c9e", "#c8553d", "#98a2b3", "#1d2433", "#5f6470",
+               "#fbfbf8", "#fbfbf8", "#f5f4ef", "#e5e3dc", "'Source Serif 4'"),
+    "c": Theme("c", "C · Lab dashboard", "#4338ca", "#4338ca", "#e8590c", "#98a2b3", "#101828", "#667085",
+               "#f5f6fa", "#ffffff", "#ffffff", "#e4e7ee", "'Be Vietnam Pro'"),
+}
+
+
+def theme_from_query(value: str | None) -> str:
+    """Giá trị tham số `giaodien` → khoá phong cách; chỉ 'a', 'b', 'c' (chữ thường) hợp lệ, còn lại → C."""
+    return value if value in THEMES else DEFAULT
+
+
+@lru_cache(maxsize=1)
+def _font_faces() -> str:
+    files = json.loads((FONTS / "fonts.json").read_text(encoding="utf-8"))["files"]
+    out = []
+    for f in files:
+        data = base64.b64encode((FONTS / f["woff"]).read_bytes()).decode("ascii")
+        out.append(f"@font-face{{font-family:'{CSS_FAMILY[f['family']]}';font-style:normal;font-weight:{f['weight']};"
+                   f"font-display:swap;src:url(data:font/woff;base64,{data}) format('woff')}}")
+    return "\n".join(out)
+
+
+def _vars(t: Theme) -> str:
+    return (f":root{{--accent:{t.accent};--series1:{t.series1};--series2:{t.series2};--gray:{t.gray};--text:{t.text};"
+            f"--muted:{t.muted};--bg:{t.bg};--surface:{t.surface};--sidebar:{t.sidebar};--border:{t.border};"
+            f"--heading-font:{t.heading_font},'Be Vietnam Pro','Inter Greek',sans-serif;"
+            f"--body-font:'Be Vietnam Pro','Inter Greek',sans-serif;--mono-font:'JetBrains Mono',ui-monospace,monospace}}")
+
+
+@lru_cache(maxsize=3)
+def css(key: str) -> str:
+    """CSS đầy đủ của một phong cách: @font-face nhúng, biến màu, base.css, <key>.css."""
+    t = THEMES[theme_from_query(key)]
+    parts = [_font_faces(), _vars(t), (HERE / "themes" / "base.css").read_text(encoding="utf-8"),
+             (HERE / "themes" / f"{t.key}.css").read_text(encoding="utf-8")]
+    return "\n".join(parts)
+
+
+_registered = False
+
+
+def _register_fonts() -> None:
+    global _registered
+    if _registered:
+        return
+    from matplotlib import font_manager
+    for ttf in sorted(FONTS.glob("*.ttf")):
+        font_manager.fontManager.addfont(str(ttf))
+    _registered = True
+
+
+def mpl_style(key: str) -> dict:
+    """rcParams cho hình matplotlib theo phong cách (font tự lưu, màu chữ, lưới nhạt, chuỗi 1–2)."""
+    _register_fonts()
+    t = THEMES[theme_from_query(key)]
+    return {
+        "font.family": MPL_FAMILY, "font.size": 9,
+        "text.color": t.text, "axes.labelcolor": t.text, "xtick.color": t.muted, "ytick.color": t.muted,
+        "axes.edgecolor": t.border, "axes.linewidth": 0.8, "axes.facecolor": t.surface, "figure.facecolor": t.surface,
+        "savefig.facecolor": t.surface, "axes.grid": True, "grid.color": t.border, "grid.linewidth": 0.6,
+        "axes.spines.top": False, "axes.spines.right": False, "axes.titleweight": 600, "axes.titlesize": 9.5,
+        "axes.prop_cycle": cycler(color=[t.series1, t.series2, t.gray]),
+        "lines.linewidth": 2.0, "lines.markersize": 5, "legend.frameon": False, "legend.fontsize": 8,
+    }
+
+
+def apply(st, key: str) -> None:
+    """Chèn CSS của phong cách vào trang và đặt rcParams matplotlib."""
+    import matplotlib
+    st.html(f"<style>{css(key)}</style>")
+    matplotlib.rcParams.update(mpl_style(key))
+
+
+def esc(text: str) -> str:
+    return _html.escape(str(text))
