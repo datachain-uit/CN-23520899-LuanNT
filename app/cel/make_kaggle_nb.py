@@ -41,7 +41,8 @@ STAGE_TMP = Path('/tmp/cel_stages')
 MAMBA_DIR = Path('/tmp/micromamba')
 R_ENV = Path('/tmp/r_env')
 MICROMAMBA_URL = 'https://micro.mamba.pm/api/micromamba/linux-64/latest'
-CONDA_PACKAGES = ['r-base>=4.3', 'r-jsonlite', 'bioconductor-affy', 'bioconductor-preprocesscore', 'bioconductor-hgu133plus2cdf']
+CONDA_PACKAGES = ['r-base>=4.3', 'r-jsonlite', 'r-biocmanager', 'bioconductor-affy', 'bioconductor-preprocesscore', 'bioconductor-hgu133plus2cdf',
+                  'compilers', 'make']   # compilers + make: dựng lại preprocessCore không đa luồng (ô cài R)
 T0 = time.time()
 assert REPO_COMMIT, 'Điền REPO_COMMIT (commit đã push của demo-cel)'
 """
@@ -79,6 +80,18 @@ if not (R_ENV / 'bin' / 'Rscript').exists():
 RSCRIPT = str(R_ENV / 'bin' / 'Rscript')
 R_ENVVARS = {k: v for k, v in os.environ.items() if k not in ('LD_LIBRARY_PATH', 'R_HOME', 'PYTHONPATH')}
 R_ENVVARS['PATH'] = f"{R_ENV / 'bin'}:{R_ENVVARS['PATH']}"
+# preprocessCore của bioconda bật pthread; trên Kaggle pthread_create trả 22 (EINVAL) trong rma.background.correct.
+# Dựng lại từ mã nguồn với --disable-threading (affy gọi hàm C của preprocessCore lúc chạy nên không cần dựng lại affy).
+SMOKE = 'm <- matrix(rexp(4000, 0.01) + 50, 1000, 4); invisible(preprocessCore::rma.background.correct(m)); invisible(preprocessCore::normalize.quantiles(m)); cat("preprocessCore OK\\n")'
+smoke = subprocess.run([RSCRIPT, '-e', SMOKE], capture_output=True, text=True, env=R_ENVVARS)
+if smoke.returncode != 0:
+    print('preprocessCore đa luồng lỗi, dựng lại không đa luồng:', smoke.stderr[-300:])
+    r = subprocess.run([RSCRIPT, '-e', 'BiocManager::install("preprocessCore", configure.args="--disable-threading", force=TRUE, update=FALSE, ask=FALSE)'],
+                       capture_output=True, text=True, env=R_ENVVARS)
+    print(r.stderr[-1500:])
+    smoke = subprocess.run([RSCRIPT, '-e', SMOKE], capture_output=True, text=True, env=R_ENVVARS)
+print(smoke.stdout, smoke.stderr[-500:])
+assert smoke.returncode == 0, 'preprocessCore vẫn lỗi sau khi dựng lại'
 print(subprocess.run([RSCRIPT, '-e', 'for (p in c("affy","preprocessCore","hgu133plus2cdf","jsonlite")) cat(p, as.character(packageVersion(p)), "\\\\n")'],
                      capture_output=True, text=True, env=R_ENVVARS).stdout)
 """
