@@ -14,6 +14,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import core  # noqa: E402
+from app import cel_page  # noqa: E402
 
 st.set_page_config(page_title="MVP — minh hoạ RQ2", layout="wide")
 st.warning(core.DISCLAIMER)
@@ -43,7 +44,7 @@ except (FileNotFoundError, ValueError) as exc:
     st.error(f"Không đọc được kết quả đã khoá: {exc}")
     st.stop()
 
-PAGES = ("1. Kết quả", "2. Chạy lại một lần chạy", "3. Dự đoán theo bệnh nhân")
+PAGES = ("1. Kết quả", "2. Chạy lại một lần chạy", "3. Dự đoán theo bệnh nhân", "4. Từ tệp CEL đến dự đoán")
 q = st.query_params           # tham số trên URL (tuỳ chọn) để mở thẳng một khoá, vd. ?cohort=gse37745&n_t=5&k=5&split=0&subset=0&trang=2&chay=1
 
 
@@ -64,20 +65,26 @@ with st.sidebar:
     splits, subsets = sorted(int(v) for v in per.split.unique()), sorted(int(v) for v in per.subset.unique())
     split = st.selectbox("Lần chia (thẻ 2, 3)", splits, index=_pick(splits, "split"))
     subset = st.selectbox("Tập con (thẻ 2, 3)", subsets, index=_pick(subsets, "subset"))
-    page = st.radio("Trang", PAGES, index=_pick(["1", "2", "3"], "trang"))
+    page = st.radio("Trang", PAGES, index=_pick(["1", "2", "3", "4"], "trang"))
     if st.button("Chạy lại", type="primary") or (q.get("chay") == "1" and "key" not in st.session_state):
         st.session_state["key"] = (cohort, int(split), int(subset), n_t, int(k))
 
 key = st.session_state.get("key")
 run = None
-if key and page != PAGES[0]:
+if key and page not in (PAGES[0], PAGES[3]):
     try:
         run = rerun(*key)
     except (FileNotFoundError, ValueError) as exc:
         st.error(f"Không chạy lại được: {exc}")
         st.stop()
 
-if page == PAGES[0]:
+if page == PAGES[3]:
+    try:
+        cel_page.render(st)
+    except (FileNotFoundError, ValueError) as exc:
+        st.error(f"Trang 4 không chạy được: {exc}")
+
+elif page == PAGES[0]:
     st.subheader(f"{cohort.upper()}, n_T = {n_t}, k = {k}: AUROC trung bình qua 20 lần chạy (5 lần chia × 4 tập con)")
     st.caption("Đọc từ rq2_mvp_per_run.csv của kết quả đã khoá, không tính lại.")
     tab = core.summary_table(per, n_t, k)

@@ -291,3 +291,89 @@ def test_consistency_row(demo_key):
     out = CC.consistency(res, locked, ctx.Xt[row], CC.panel_genes(locked))
     assert set(out) == {"sample_id", "r_all", "dabs_panel_median", "dabs_panel_max", "p_mvp_cel", "p_mvp_locked", "p_to_cel", "p_to_locked"}
     assert out["r_all"] == pytest.approx(1.0) and out["dabs_panel_max"] == 0.0
+
+
+# ------------------------------------------------------------------------------------------------- Task 6: trang 4
+def test_run_upload_rejects_non_cel(tmp_path, monkeypatch):
+    import subprocess
+    from app import cel_page as CP
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(AssertionError("không được gọi Rscript")))
+    with pytest.raises(CP.CelInputError):
+        CP.run_upload(np.random.default_rng(0).bytes(4096), tmp_path, [])
+    with pytest.raises(CP.CelInputError, match="HG-U133"):
+        CP.run_upload(b"[CEL]\nVersion=3\n[HEADER]\nDatHeader=HG-U133A.1sq\n" + b"0" * 2000, tmp_path, [])
+
+
+def test_r_available_reason(monkeypatch, tmp_path):
+    import shutil
+    from app import cel_page as CP
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    ok, why = CP.r_available()
+    assert not ok and "Rscript" in why
+    monkeypatch.setattr(shutil, "which", lambda name: "/usr/bin/Rscript")
+    monkeypatch.setenv("KLTN_CEL_REF", str(tmp_path))
+    ok, why = CP.r_available()
+    assert not ok and "KLTN_CEL_REF" in why
+
+
+def test_page_missing_results(monkeypatch, tmp_path):
+    _need_real()
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.setenv("KLTN_CEL_RESULTS", str(tmp_path / "khong_co.zip"))
+    at = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app" / "app.py"), default_timeout=300)
+    at.query_params["trang"] = "4"
+    at.run()
+    assert not at.exception
+    assert any("KLTN_CEL_RESULTS" in e.value for e in at.error)
+
+
+@pytest.fixture(scope="module")
+def fake_package(demo_key, tmp_path_factory):
+    """Gói kết quả giả cho 2 bệnh nhân Te_T: probeset = giá trị của bản dựng qua bảng probe; hình công đoạn 0–5 là số giả."""
+    from app.cel import stages_io as S
+    context, pi, locked = demo_key
+    ds, ctx = context[0], context[1]
+    root = tmp_path_factory.mktemp("cel_pkg")
+    pm = pd.read_csv(Path(__file__).resolve().parents[1] / "app" / "cel" / "gse37745_probe_map.csv")
+    pm = pm[pm.gene.isin(set(map(str, ctx.genes)))]
+    ids = [str(s) for s in locked.scores.sample_id[:2]]
+    for sid in ids:
+        raw = _fake_stage_dir(tmp_path_factory.mktemp("raw") / sid, sample=sid)
+        row = pd.Series(ctx.Xt[list(map(str, ds.sample_ids)).index(sid)], index=list(map(str, ctx.genes)))
+        pd.DataFrame({"probeset": pm.probeset, "value": row.loc[pm.gene].to_numpy()}).to_csv(raw / "probeset.csv", index=False)
+        S.pack_sample(raw, root)
+    return root, ids
+
+
+def test_page_renders_sample(fake_package, monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    root, ids = fake_package
+    monkeypatch.setenv("KLTN_CEL_RESULTS", str(root))
+    at = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app" / "app.py"), default_timeout=600)
+    at.query_params["trang"] = "4"
+    at.run()
+    assert not at.exception, at.exception
+    text = " ".join(m.value for m in at.markdown) + " ".join(h.value for h in at.subheader)
+    for mark in ("①", "②", "③", "④", "⑤", "⑥", "⑦"):
+        assert mark in text, mark
+    assert "Kiểm nhất quán" in text
+    assert any(abs(float(m.value) - 1.0) < 1e-9 for m in at.metric if m.label == "r Pearson (mọi gen)")
+
+
+@pytest.mark.skipif(not (os.environ.get("KLTN_CEL_REF") and os.environ.get("KLTN_CEL_RESULTS") and __import__("shutil").which("Rscript")),
+                    reason="cần Rscript, KLTN_CEL_REF và KLTN_CEL_RESULTS")
+def test_upload_matches_precomputed(demo_key):
+    from app import cel_page as CP
+    from app.cel import cel_core as CC, stages_io as S
+    context, pi, locked = demo_key
+    sid = str(locked.scores.sample_id.iloc[0])
+    cel = Path(os.environ["KLTN_CEL_TE"]) / sid if os.environ.get("KLTN_CEL_TE") else None
+    if cel is None or not cel.exists():
+        pytest.skip("đặt KLTN_CEL_TE (thư mục tệp CEL của Te_T, tên tệp = GSM)")
+    st = CP.run_upload(cel.read_bytes(), Path(os.environ["KLTN_CEL_REF"]), [])
+    pre = S.load_sample(Path(os.environ["KLTN_CEL_RESULTS"]), sid)
+    pmap = CC.load_probe_map()
+    a = CC.score_cel(st, pmap, context, pi, sid)
+    b = CC.score_cel(pre, pmap, context, pi, sid)
+    np.testing.assert_allclose(a.gene_vector, b.gene_vector, atol=1e-6)
+    assert abs(a.p_mvp - b.p_mvp) <= 1e-9 and abs(a.p_to - b.p_to) <= 1e-9
