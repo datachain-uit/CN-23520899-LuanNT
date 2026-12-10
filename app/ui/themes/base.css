@@ -57,7 +57,7 @@
 .ui-step .ms { display: block; margin: 0 auto .15rem; font-size: 1.35rem; color: var(--accent); }
 .ui-step b { font-weight: 600; color: var(--text); }
 .ui-step:hover { border-color: var(--accent); color: var(--accent); }
-.ui-step.is-active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.ui-step.is-active { background: var(--accent); border-color: var(--accent); color: #fff !important; }
 .ui-step.is-active .ms, .ui-step.is-active b { color: #fff; }
 
 /* Nút đổi phong cách */
@@ -72,4 +72,38 @@
 [data-testid="stBaseButton-primary"]:hover { filter: brightness(1.1); }
 [data-testid="stRadioOption"]:has(input:checked) > div > div:first-child { background: var(--accent) !important; border-color: var(--accent) !important; }
 [data-baseweb="select"] > div:focus-within { border-color: var(--accent) !important; }
-[data-testid="stSidebar"] [data-testid="stRadioOption"] { padding: .2rem .35rem; }
+
+/* Ẩn nút Deploy và menu ⋮ của Streamlit (không thuộc ứng dụng) */
+[data-testid="stAppDeployButton"], [data-testid="stMainMenu"], [data-testid="stToolbarActions"] { display: none !important; }
+
+/* Tiêu đề thẻ: tên công đoạn trái, huy hiệu phải */
+.ui-card-head { display: flex; justify-content: space-between; align-items: center; gap: .6rem; margin: 0 0 .2rem; flex-wrap: wrap; }
+.ui-card-head h4 { margin: 0 !important; padding: 0 !important; font-size: 1.12rem; font-weight: 600; font-family: var(--heading-font); color: var(--text); }
+.ui-badge { font-family: var(--body-font); }
+
+/* Thanh bước: icon trên, nhãn dưới; ô được chọn tô đặc */
+.ui-step { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem; text-decoration: none !important; color: var(--muted) !important; font-size: .86rem; }
+.ui-step .ms { margin: 0; }
+.ui-step b { font-weight: 500; color: inherit; }
+.ui-stepper { position: sticky; top: 3.2rem; z-index: 5; background: var(--bg); padding: .3rem 0; }
+
+/* Thanh bên: danh sách trang (ẩn nút tròn), trang đang xem nền nhạt */
+[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] { gap: .15rem; width: 100%; }
+[data-testid="stSidebar"] [data-testid="stRadioOption"] { width: 100%; padding: .45rem .6rem !important; border-radius: 8px; margin: 0 !important; }
+[data-testid="stSidebar"] [data-testid="stRadioOption"] > div > div:first-child { display: none !important; }
+[data-testid="stSidebar"] [data-testid="stRadioOption"]:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+[data-testid="stSidebar"] [data-testid="stRadioOption"]:has(input:checked) { background: color-mix(in srgb, var(--accent) 11%, transparent); }
+[data-testid="stSidebar"] [data-testid="stRadioOption"]:has(input:checked) p, [data-testid="stSidebar"] [data-testid="stRadioOption"]:has(input:checked) .stIconMaterial,
+[data-testid="stSidebar"] [data-testid="stRadioOption"]:has(input:checked) [data-testid="stIconMaterial"] { color: var(--accent) !important; font-weight: 600; }
+[data-testid="stSidebar"] [data-testid="stExpander"] details { border-color: var(--border); border-radius: 10px; background: var(--surface); }
+[data-testid="stSidebar"] [data-testid="stRadioOption"] [data-testid="stIconMaterial"] { font-size: 1.25rem; margin-right: .25rem; }
+/* Thanh bước bám đầu vùng nội dung khi cuộn; neo chừa chỗ cho nó */
+[data-testid="stElementContainer"]:has(.ui-stepper) { position: sticky; top: 3.75rem; z-index: 50; background: var(--bg); }
+.ui-stepper { position: static; }
+[id^="buoc-"] { scroll-margin-top: 11rem; }
+/* Màn hẹp (máy chiếu 1024 px): thanh bước luôn một hàng; nút bảng màu không bị bóp */
+.ui-stepper { flex-wrap: nowrap; }
+.ui-step { min-width: 0; padding-left: .1rem; padding-right: .1rem; white-space: nowrap; }
+@media (max-width: 1100px) { .ui-step { font-size: .76rem; } .ui-step .ms { font-size: 1.15rem; } }
+[data-testid="stPopover"] button { min-width: 3.2rem; }
+.ui-step .ui-step-l { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }

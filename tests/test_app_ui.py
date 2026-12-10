@@ -107,3 +107,23 @@ def test_app_each_theme_runs(page):
         assert at.warning[0].value == core.DISCLAIMER
         metrics[theme] = [(m.label, m.value) for m in at.metric]
     assert metrics["a"] == metrics["c"] == metrics["zz"]
+
+
+def test_num_vietnamese():
+    from app import ui
+    assert ui.num(56.5) == "56,50" and ui.num(0.0018, 4) == "0,0018" and ui.num(1354896) == "1.354.896"
+    assert ui.num(1234.5, 1) == "1.234,5"
+
+
+def test_stepper_active_by_target():
+    from app import ui
+    c = ui.css("b")
+    assert '.stApp:has(#buoc-4:target) .ui-step[href="#buoc-4"]' in c
+    assert '.stApp:not(:has([id^="buoc-"]:target)) .ui-step[href="#buoc-1"]' in c
+    assert 'stAppDeployButton' in c
+
+
+def test_card_title_escapes_and_holds_badge():
+    from app import ui
+    h = ui.card_title("③ <x>", ui.badge("khớp", "ok"))
+    assert "&lt;x&gt;" in h and "ui-badge--ok" in h and h.startswith('<div class="ui-card-head">')

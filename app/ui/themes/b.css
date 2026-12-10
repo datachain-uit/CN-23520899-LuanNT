@@ -4,7 +4,7 @@
 [class*="st-key-ui-card"] { border: none !important; border-top: 2px solid var(--accent) !important; border-radius: 0 !important; background: transparent; }
 [data-testid="stMetric"] { border: none; border-top: 2px solid var(--accent); border-radius: 0; background: transparent; padding-left: 0; }
 .ui-step { border-radius: 4px; background: transparent; }
-.ui-step.is-active { background: transparent; color: var(--accent); border-color: var(--accent); border-width: 2px; }
+.ui-step.is-active { background: transparent; color: var(--accent) !important; border-color: var(--accent); border-width: 2px; }
 .ui-step.is-active .ms, .ui-step.is-active b { color: var(--accent); }
 .stApp [data-testid="stCaptionContainer"] p { font-family: 'Source Serif 4', var(--body-font); font-size: .86rem; color: #333; }
 .ui-badge { border-radius: 4px; }

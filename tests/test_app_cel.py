@@ -355,11 +355,12 @@ def test_page_renders_sample(fake_package, monkeypatch):
     at.query_params["trang"] = "4"
     at.run()
     assert not at.exception, at.exception
-    text = " ".join(m.value for m in at.markdown) + " ".join(h.value for h in at.subheader)
+    text = (" ".join(m.value for m in at.markdown) + " ".join(h.value for h in at.subheader)
+            + " ".join(e.proto.body for e in at.get("html")))
     for mark in ("①", "②", "③", "④", "⑤", "⑥", "⑦"):
         assert mark in text, mark
     assert "Kiểm nhất quán" in text
-    assert any(abs(float(m.value) - 1.0) < 1e-9 for m in at.metric if m.label == "r Pearson (mọi gen)")
+    assert any(abs(float(m.value.replace(",", ".")) - 1.0) < 1e-9 for m in at.metric if m.label == "r Pearson (mọi gen)")
 
 
 @pytest.mark.skipif(not (os.environ.get("KLTN_CEL_REF") and os.environ.get("KLTN_CEL_RESULTS") and __import__("shutil").which("Rscript")),
@@ -394,5 +395,5 @@ def test_page4_themes(fake_package, monkeypatch, theme):
     assert not at.exception, at.exception
     html = " ".join(e.proto.body for e in at.get("html"))
     assert '<nav class="ui-stepper">' in html and 'id="buoc-3"' in html and 'id="buoc-7"' in html
-    text = " ".join(m.value for m in at.markdown)
-    assert "Kiểm nhất quán" in text or any("Kiểm nhất quán" in h.value for h in at.subheader)
+    assert "Kiểm nhất quán" in html and "Từ tệp CEL đến dự đoán" in html
+    assert len(at.warning) == 1 and "GPL570" in at.warning[0].value        # một dải cảnh báo, không chồng hai hộp

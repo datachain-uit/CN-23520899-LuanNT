@@ -78,10 +78,15 @@ Cài và chạy từ gốc kho:
 pip install -r requirements.txt -r requirements-app.txt
 $env:KLTN_DATA_ROOT = "D:\KLTN\20_Du-lieu\experiment-data-v3"   # dữ liệu đã xử lý và fewshot_splits.csv
 $env:KLTN_RQ2_RESULTS = "D:\path\rq2_mvp_1b7c021_results.zip"    # kết quả đã khoá (zip hoặc thư mục RQ2_mvp)
-python -m streamlit run app/app.py
+powershell -ExecutionPolicy Bypass -File app/run_demo.ps1   # = python -m streamlit run app/app.py --theme.base light
 ```
 
-Mở thẳng một khoá bằng tham số trên URL, ví dụ `http://localhost:8501/?cohort=gse37745&n_t=5&k=5&split=0&subset=0&trang=2&chay=1` (`trang` 1–3, `chay=1` chạy lại ngay). Ba ảnh màn hình ở `app/screenshots/`.
+Mở thẳng một khoá bằng tham số trên URL, ví dụ `http://localhost:8501/?cohort=gse37745&n_t=5&k=5&split=0&subset=0&trang=2&chay=1` (`trang` 1–4, `chay=1` chạy lại ngay). Ảnh màn hình ở `app/screenshots/`.
+
+**Giao diện.** Ba phong cách dùng chung nền sáng: C "Lab dashboard" (mặc định), A "Atlas", B "Journal". Đổi bằng nút bảng màu
+ở góc phải tiêu đề hoặc tham số `?giaodien=a|b|c`. Thiết kế ở `app/ui/DESIGN.md`. Font Be Vietnam Pro, JetBrains Mono,
+Source Serif 4 và Inter (phần Hy Lạp, ký hiệu toán) được nhúng sẵn trong `app/ui/fonts/` (giấy phép SIL OFL 1.1,
+`app/ui/fonts/OFL.txt`), không tải từ mạng; dựng lại bằng `python app/ui/build_fonts.py`.
 
 Kiểm chấp nhận, gồm (a)–(d) của Review 04/12 Bảng 9:
 

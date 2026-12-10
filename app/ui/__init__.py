@@ -80,9 +80,29 @@ def _vars(t: Theme) -> str:
 def css(key: str) -> str:
     """CSS đầy đủ của một phong cách: @font-face nhúng, biến màu, base.css, <key>.css."""
     t = THEMES[theme_from_query(key)]
-    parts = [_font_faces(), _vars(t), (HERE / "themes" / "base.css").read_text(encoding="utf-8"),
-             (HERE / "themes" / f"{t.key}.css").read_text(encoding="utf-8")]
-    return "\n".join(parts)
+    rules = "\n".join(f.read_text(encoding="utf-8") for f in (HERE / "themes" / "base.css", HERE / "themes" / f"{t.key}.css"))
+    return "\n".join([_font_faces(), _vars(t), _expand_active(rules)])
+
+
+def _active_alternatives() -> list[str]:
+    """Ô của thanh bước được tô khi neo của nó là :target (bấm vào ô); chưa bấm ô nào thì tô ô 1."""
+    alts = [f'.stApp:has(#buoc-{i}:target) .ui-step[href="#buoc-{i}"]' for i in range(1, len(STEPS) + 1)]
+    return alts + ['.stApp:not(:has([id^="buoc-"]:target)) .ui-step[href="#buoc-1"]']
+
+
+def _expand_active(text: str) -> str:
+    """Mỗi bộ chọn có `.ui-step.is-active` được nhân thêm các bộ chọn :target tương ứng (CSS thuần, không cần JS)."""
+    import re
+
+    def fix(m):
+        sels = []
+        for sel in m.group(1).split(","):
+            sels.append(sel)
+            if ".ui-step.is-active" in sel:
+                pre, post = sel.split(".ui-step.is-active", 1)
+                sels += [f"{pre.strip()} {a}{post}".strip() if pre.strip() else f"{a}{post}" for a in _active_alternatives()]
+        return ",".join(sels) + "{"
+    return re.sub(r"([^{}]+)\{", fix, text)
 
 
 _registered = False
@@ -107,7 +127,8 @@ def mpl_style(key: str) -> dict:
         "text.color": t.text, "axes.labelcolor": t.text, "xtick.color": t.muted, "ytick.color": t.muted,
         "axes.edgecolor": t.border, "axes.linewidth": 0.8, "axes.facecolor": t.surface, "figure.facecolor": t.surface,
         "savefig.facecolor": t.surface, "axes.grid": True, "grid.color": t.border, "grid.linewidth": 0.6,
-        "axes.spines.top": False, "axes.spines.right": False, "axes.titleweight": 600, "axes.titlesize": 9.5,
+        "axes.spines.top": False, "axes.spines.right": False, "axes.spines.left": False, "axes.grid.axis": "y",
+        "xtick.major.size": 0, "ytick.major.size": 0, "xtick.major.pad": 4, "ytick.major.pad": 4, "axes.titleweight": 600, "axes.titlesize": 9.5,
         "axes.prop_cycle": cycler(color=[t.series1, t.series2, t.gray]),
         "lines.linewidth": 2.0, "lines.markersize": 5, "legend.frameon": False, "legend.fontsize": 8,
     }
@@ -151,8 +172,56 @@ def stepper(active: int | None = None) -> str:
     cells = []
     for i, (mark, name, ic) in enumerate(STEPS, start=1):
         cls = "ui-step is-active" if i == active else "ui-step"
-        cells.append(f'<a class="{cls}" href="#buoc-{i}" target="_self">{icon(ic)}<b>{mark}</b> {esc(name)}</a>')
+        cells.append(f'<a class="{cls}" href="#buoc-{i}" target="_self">{icon(ic)}<span class="ui-step-l"><b>{mark}</b> {esc(name)}</span></a>')
     return f'<nav class="ui-stepper">{"".join(cells)}</nav>'
+
+
+def num(x, nd: int = 2) -> str:
+    """Số kiểu Việt: dấu phẩy thập phân, dấu chấm phân nhóm nghìn (56,50; 1.354.896)."""
+    if isinstance(x, (int,)) and not isinstance(x, bool):
+        return f"{x:,}".replace(",", ".")
+    return f"{float(x):,.{nd}f}".replace(",", " ").replace(".", ",").replace(" ", ".")
+
+
+def card_title(title: str, badge_html: str = "") -> str:
+    """Tiêu đề thẻ: tên công đoạn bên trái, huy hiệu kiểm bên phải."""
+    return f'<div class="ui-card-head"><h4>{esc(title)}</h4>{badge_html}</div>'
+
+
+def label_lines(ax, where: str = "peak") -> None:
+    """Ghi tên đường ngay trên đường thay cho hộp chú thích. where="peak": đường 1 ghi bên trái đỉnh,
+    đường 2 ghi ở sườn phải; where="end": ghi ở điểm cuối."""
+    import numpy as np
+    lines = [ln for ln in ax.get_lines() if not ln.get_label().startswith("_") and len(ln.get_xdata()) > 1
+             and ln.get_transform() == ax.transData]
+    for i, ln in enumerate(lines):
+        x, y = np.asarray(ln.get_xdata(), float), np.asarray(ln.get_ydata(), float)
+        if where == "end":
+            xy, off, ha = ((x[-1], y[-1]), (6, 0), "left") if i % 2 == 0 else ((x[0], y[0]), (-6, 0), "right")
+        else:
+            j = int(np.nanargmax(y))
+            if i == 2:
+                k = j + int(np.nanargmin(np.abs(y[j:] - 0.2 * y[j])))
+                xy, off, ha = (x[k], y[k]), (6, -6), "left"
+            elif i % 2 == 0:
+                xy, off, ha = (x[j], y[j]), (-6, 2), "right"
+            else:
+                k = j + int(np.nanargmin(np.abs(y[j:] - 0.5 * y[j])))
+                xy, off, ha = (x[k], y[k]), (6, 4), "left"
+        ax.annotate(ln.get_label(), xy, xytext=off, textcoords="offset points", ha=ha, va="center",
+                    fontsize=8, color=ln.get_color())
+    if ax.get_legend():
+        ax.get_legend().remove()
+    if where == "end":
+        ax.margins(x=0.15)
+
+
+def vn_axis(ax, x: int | None = 1, y: int | None = None) -> None:
+    """Số trên trục theo kiểu Việt (dấu phẩy thập phân, dấu chấm nghìn); None = giữ nguyên trục đó."""
+    if x is not None:
+        ax.xaxis.set_major_formatter(lambda v, _: num(int(round(v))) if x == 0 else num(v, x))
+    if y is not None:
+        ax.yaxis.set_major_formatter(lambda v, _: num(int(round(v))) if y == 0 else num(v, y))
 
 
 def header(title: str, sub: str) -> str:
