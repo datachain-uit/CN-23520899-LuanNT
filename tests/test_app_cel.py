@@ -78,3 +78,66 @@ def test_package_summary():
     again = K.evaluate(checks, summary["auroc_cel"], summary["auroc_locked"], panels_equal=summary["panels_equal"],
                        gamma_equal=summary["gamma_equal"])
     assert (again["g"], again["h"]) == (summary["g"], summary["h"])
+
+
+# ------------------------------------------------------------------------------------------------- Task 2: bảng probe (f)
+def _toy_expression():
+    # probe × mẫu; G1 có 2 probe (p2 phương sai lớn hơn), G2 có 2 probe (q1 có NaN nên bị bỏ), G3 một probe
+    expr = pd.DataFrame({"S1": [1.0, 1.0, np.nan, 5.0, 7.0], "S2": [1.1, 3.0, 2.0, 5.5, 7.5], "S3": [0.9, 6.0, 4.0, 6.0, 8.0]},
+                        index=["p1", "p2", "q1", "q2", "r1"])
+    symbols = pd.Series({"p1": "G1", "p2": "G1", "q1": "G2", "q2": "G2", "r1": "G3", "zz": "G9"})
+    return expr, symbols
+
+
+def test_build_probe_map_picks_max_variance():
+    from app.cel import probe_map as P
+    expr, symbols = _toy_expression()
+    m = P.build_probe_map(expr, symbols).set_index("gene").probeset.to_dict()
+    assert m == {"G1": "p2", "G2": "q2", "G3": "r1"}
+
+
+def test_build_matches_collapse():
+    from app.cel import probe_map as P
+    expr, symbols = _toy_expression()
+    m = P.build_probe_map(expr, symbols)
+    ref = P.collapse_probes(expr, symbols)
+    for s in expr.columns:
+        got = P.apply_probe_map(expr[s], m, ref.columns.to_numpy())
+        np.testing.assert_array_equal(got.astype(np.float32), ref.loc[s].to_numpy())
+
+
+def test_apply_probe_map_order():
+    from app.cel import probe_map as P
+    expr, symbols = _toy_expression()
+    m = P.build_probe_map(expr, symbols)
+    got = P.apply_probe_map(expr["S2"], m, np.array(["G3", "G1"]))
+    np.testing.assert_array_equal(got, [7.5, 3.0])
+
+
+def test_apply_probe_map_missing_gene():
+    from app.cel import probe_map as P
+    expr, symbols = _toy_expression()
+    m = P.build_probe_map(expr, symbols)
+    with pytest.raises(ValueError, match="GENE_X"):
+        P.apply_probe_map(expr["S1"], m, np.array(["G1", "GENE_X"]))
+
+
+def test_check_f_toy():
+    from types import SimpleNamespace
+    from app.cel import probe_map as P
+    expr, symbols = _toy_expression()
+    m = P.build_probe_map(expr, symbols)
+    ref = P.collapse_probes(expr, symbols)
+    ds = SimpleNamespace(sample_ids=np.array(["S1", "S3"]), genes=ref.columns.to_numpy(), X=ref.loc[["S1", "S3"]].to_numpy(dtype=float).copy())
+    assert P.check_f(m, expr, ds)["passed"]
+    ds.X[1, 0] += 1e-3
+    out = P.check_f(m, expr, ds)
+    assert not out["passed"] and out["max_abs"] == pytest.approx(1e-3, rel=1e-3)
+
+
+def test_luad_lusc_samples_exact_match():
+    from app.cel import probe_map as P
+    meta = pd.DataFrame({"Sample_characteristics_ch1_1": ["gender: male"] * 4,
+                         "Sample_characteristics_ch1_2": ["histology: adeno", "histology: squamous", "histology: large", "histology: adeno x"]},
+                        index=pd.Index(["A", "B", "C", "D"], name="sample_id"))
+    assert P.luad_lusc_samples(meta) == ["A", "B"]

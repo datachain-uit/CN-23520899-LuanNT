@@ -1,0 +1,6 @@
+{
+  "file": "gse37745_probe_map.csv",
+  "sha256": "538e64476587b9d3f1477b531a3e65af5ca5f3d9e1932e167b9cbf8ecc3ef7b5",
+  "built_from": "GSE37745_series_matrix.txt.gz (172 mẫu LUAD/LUSC trước QC, luad_lusc_samples) + GPL570.annot.gz, build_probe_map",
+  "check_f": {"max_abs": 0.0, "n_samples": 169, "n_genes": 20848, "passed": true, "tol": 1e-06, "run": "10/12/2026, máy cục bộ"}
+}
