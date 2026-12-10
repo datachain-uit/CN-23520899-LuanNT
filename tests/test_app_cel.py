@@ -379,3 +379,20 @@ def test_upload_matches_precomputed(demo_key):
     b = CC.score_cel(pre, pmap, context, pi, sid)
     np.testing.assert_allclose(a.gene_vector, b.gene_vector, atol=1e-6)
     assert abs(a.p_mvp - b.p_mvp) <= 1e-9 and abs(a.p_to - b.p_to) <= 1e-9
+
+
+@pytest.mark.parametrize("theme", ["a", "b", "c"])
+def test_page4_themes(fake_package, monkeypatch, theme):
+    pytest.importorskip("streamlit", reason="cần streamlit (requirements-app.txt)")
+    from streamlit.testing.v1 import AppTest
+    root, ids = fake_package
+    monkeypatch.setenv("KLTN_CEL_RESULTS", str(root))
+    at = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app" / "app.py"), default_timeout=600)
+    at.query_params["trang"] = "4"
+    at.query_params["giaodien"] = theme
+    at.run()
+    assert not at.exception, at.exception
+    html = " ".join(e.proto.body for e in at.get("html"))
+    assert '<nav class="ui-stepper">' in html and 'id="buoc-3"' in html and 'id="buoc-7"' in html
+    text = " ".join(m.value for m in at.markdown)
+    assert "Kiểm nhất quán" in text or any("Kiểm nhất quán" in h.value for h in at.subheader)

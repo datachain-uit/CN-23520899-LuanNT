@@ -1,7 +1,7 @@
 /* B · Journal: như một hình trong bài báo — tiêu đề serif, khối không viền, gạch trên 2px, chú thích "Hình". */
 .stApp h1, .stApp h2, .stApp h3, .ui-header h1 { font-weight: 600; color: var(--accent); }
 .ui-header { border-bottom: 1px solid var(--border); padding-bottom: .6rem; }
-[data-testid="stVerticalBlockBorderWrapper"] { border: none !important; border-top: 2px solid var(--accent) !important; border-radius: 0 !important; background: transparent; }
+[class*="st-key-ui-card"] { border: none !important; border-top: 2px solid var(--accent) !important; border-radius: 0 !important; background: transparent; }
 [data-testid="stMetric"] { border: none; border-top: 2px solid var(--accent); border-radius: 0; background: transparent; padding-left: 0; }
 .ui-step { border-radius: 4px; background: transparent; }
 .ui-step.is-active { background: transparent; color: var(--accent); border-color: var(--accent); border-width: 2px; }

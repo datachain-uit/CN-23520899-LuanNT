@@ -65,7 +65,7 @@
 .ui-swatch { display: inline-block; width: .8rem; height: .8rem; border-radius: 3px; vertical-align: -.1em; margin-right: .35rem; }
 
 /* Khối có viền (st.container(border=True)) */
-[data-testid="stVerticalBlockBorderWrapper"] { background: var(--surface); }
+[class*="st-key-ui-card"] { background: var(--surface); }
 
 /* Màu nhấn thay màu đỏ mặc định của Streamlit (nút chính, nút radio, viền khi chọn) */
 [data-testid="stBaseButton-primary"] { background: var(--accent) !important; border-color: var(--accent) !important; color: #fff !important; }
