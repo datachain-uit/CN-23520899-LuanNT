@@ -202,3 +202,92 @@ def test_rscript_smoke(tmp_path):
     assert r.returncode == 0, r.stderr[-2000:]
     meta = json.loads((tmp_path / "out" / "stages.json").read_text(encoding="utf-8"))
     assert meta["rma_check_max_abs"] <= K.TOL_RMA
+
+
+# ------------------------------------------------------------------------------------------------- Task 4: công đoạn 6–8
+def test_with_row_no_mutation_toy():
+    from types import SimpleNamespace
+    from app import core
+    from app.cel import cel_core as CC
+    ds = SimpleNamespace(sample_ids=np.array(["A", "B", "C"]))
+    ctx = core.MvpContext(genes=np.array(["G1", "G2"]), Xt=np.arange(6.0).reshape(3, 2), yt=np.array([0, 1, 0]), pre=np.array([0, 1]))
+    context = (ds, ctx, 7, ["job"])
+    ds2, ctx2, cid2, jobs2 = CC.with_row(context, "B", np.array([9.0, 9.5]))
+    np.testing.assert_array_equal(ctx.Xt, np.arange(6.0).reshape(3, 2))
+    np.testing.assert_array_equal(ctx2.Xt[1], [9.0, 9.5])
+    np.testing.assert_array_equal(ctx2.Xt[[0, 2]], ctx.Xt[[0, 2]])
+    assert (ds2, cid2, jobs2) == (ds, 7, ["job"])
+    with pytest.raises(ValueError, match="ZZ"):
+        CC.with_row(context, "ZZ", np.array([1.0, 2.0]))
+    with pytest.raises(ValueError, match="2"):
+        CC.with_row(context, "A", np.array([1.0]))
+
+
+def _need_real():
+    missing = [n for n in ("KLTN_DATA_ROOT", "KLTN_RQ2_RESULTS") if not os.environ.get(n) or not Path(os.environ[n]).exists()]
+    if missing:
+        pytest.skip(f"cần dữ liệu thật: đặt {', '.join(missing)}")
+
+
+@pytest.fixture(scope="module")
+def demo_key():
+    _need_real()
+    from app import core
+    cohort, split, subset, n_t, k = K.KEY
+    context = core.load_context(cohort)
+    pi = core.load_pi(cohort, context[1])
+    locked = core.rerun_key(cohort, split, subset, n_t, k, context=context, pi=pi)
+    return context, pi, locked
+
+
+def _stages_from(vector_by_gene: pd.Series):
+    """CelStages giả: giá trị probeset = giá trị gen qua bảng probe thật (để kiểm công đoạn 6–8 không cần R)."""
+    from app.cel import stages_io as S
+    pm = pd.read_csv(Path(__file__).resolve().parents[1] / "app" / "cel" / "gse37745_probe_map.csv")
+    pm = pm[pm.gene.isin(vector_by_gene.index)]
+    ps = pd.Series(vector_by_gene.loc[pm.gene].to_numpy(), index=pm.probeset.to_numpy())
+    return S.CelStages(meta={"sample": "x"}, image=np.zeros((1, 1)), hist=pd.DataFrame(), kde=pd.DataFrame(), ref_quantiles=np.zeros(1),
+                       probeset=ps, detail=pd.DataFrame())
+
+
+def test_with_row_identity(demo_key):
+    from app.cel import cel_core as CC
+    context, pi, locked = demo_key
+    ds, ctx = context[0], context[1]
+    sid = str(locked.scores.sample_id.iloc[3])
+    row = list(map(str, ds.sample_ids)).index(sid)
+    st = _stages_from(pd.Series(ctx.Xt[row], index=ctx.genes))
+    res = CC.score_cel(st, CC.load_probe_map(), context, pi, sid)
+    ref = locked.scores.set_index(locked.scores.sample_id.astype(str)).loc[sid]
+    assert res.p_mvp == pytest.approx(float(ref.score_mvp), abs=1e-12)
+    assert res.p_to == pytest.approx(float(ref.score_target_only), abs=1e-12)
+
+
+def test_with_row_isolated(demo_key):
+    from app.cel import cel_core as CC
+    context, pi, locked = demo_key
+    ds, ctx = context[0], context[1]
+    sid = str(locked.scores.sample_id.iloc[0])
+    row = list(map(str, ds.sample_ids)).index(sid)
+    noisy = ctx.Xt[row] + np.random.default_rng(0).normal(0, 0.5, len(ctx.genes))
+    res = CC.score_cel(_stages_from(pd.Series(noisy, index=ctx.genes)), CC.load_probe_map(), context, pi, sid)
+    assert res.run.gamma == locked.gamma
+    for arm in ("mvp", "target_only"):
+        assert res.run.panels[arm].gene.tolist() == locked.panels[arm].gene.tolist()
+    a = res.run.scores.set_index(res.run.scores.sample_id.astype(str))
+    b = locked.scores.set_index(locked.scores.sample_id.astype(str))
+    others = [s for s in b.index if s != sid]
+    np.testing.assert_array_equal(a.loc[others, ["score_mvp", "score_target_only"]].to_numpy(), b.loc[others, ["score_mvp", "score_target_only"]].to_numpy())
+    assert abs(a.loc[sid, "score_mvp"] - b.loc[sid, "score_mvp"]) > 0
+
+
+def test_consistency_row(demo_key):
+    from app.cel import cel_core as CC
+    context, pi, locked = demo_key
+    ds, ctx = context[0], context[1]
+    sid = str(locked.scores.sample_id.iloc[1])
+    row = list(map(str, ds.sample_ids)).index(sid)
+    res = CC.score_cel(_stages_from(pd.Series(ctx.Xt[row], index=ctx.genes)), CC.load_probe_map(), context, pi, sid)
+    out = CC.consistency(res, locked, ctx.Xt[row], CC.panel_genes(locked))
+    assert set(out) == {"sample_id", "r_all", "dabs_panel_median", "dabs_panel_max", "p_mvp_cel", "p_mvp_locked", "p_to_cel", "p_to_locked"}
+    assert out["r_all"] == pytest.approx(1.0) and out["dabs_panel_max"] == 0.0
