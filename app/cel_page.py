@@ -243,8 +243,10 @@ def render_consistency(st, res: CC.CelResult, locked, ds_vector: np.ndarray | No
             row = CC.consistency(res, locked, ds_vector, CC.panel_genes(locked))
             dmvp, dto = abs(row["p_mvp_cel"] - row["p_mvp_locked"]), abs(row["p_to_cel"] - row["p_to_locked"])
             same = all((row[f"{x}_cel"] >= K.THRESHOLD) == (row[f"{x}_locked"] >= K.THRESHOLD) for x in ("p_mvp", "p_to"))
-            ok = row["r_all"] >= K.R_MIN and max(dmvp, dto) <= K.DP_MAX
-            st.html(ui.card_title("Kiểm nhất quán", ui.badge("(g) đạt" if ok else "(g) không đạt", "ok" if ok else "err")))
+            g_ok = row["r_all"] >= K.R_MIN                                  # (g): chỉ r Pearson
+            h_ok = max(dmvp, dto) <= K.DP_MAX and same                      # phần của (h) xét được trên một bệnh nhân
+            st.html(ui.card_title("Kiểm nhất quán", ui.badge("(g) đạt" if g_ok else "(g) không đạt", "ok" if g_ok else "err")
+                                  + " " + ui.badge("|Δp|, nhãn: đạt" if h_ok else "|Δp|, nhãn: không đạt", "ok" if h_ok else "warn")))
             a, b, c, d = st.columns(4)
             a.metric("r Pearson (mọi gen)", ui.num(row["r_all"], 4))
             b.metric("|Δp| MVP", ui.num(dmvp, 4))
