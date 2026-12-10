@@ -61,3 +61,25 @@ def test_mpl_style():
     assert [c["color"] for c in r["axes.prop_cycle"]][:2] == ["#2f5c9e", "#c8553d"]
     import matplotlib.font_manager as fm
     assert "Be Vietnam Pro" in {f.name for f in fm.fontManager.ttflist}
+
+
+def test_badge_has_icon_and_text():
+    from app import ui
+    h = ui.badge("khớp affy::rma", "ok")
+    assert "check_circle" in h and "khớp affy::rma" in h and "ui-badge--ok" in h
+    with pytest.raises(ValueError):
+        ui.badge("x", "green")
+
+
+def test_stepper_and_anchor():
+    from app import ui
+    h = ui.stepper(active=2)
+    for mark, _, icon in ui.STEPS:
+        assert mark in h and icon in h
+    assert h.count('<a class="ui-step') == 7 and "is-active" in h and 'href="#buoc-2"' in h
+    assert ui.anchor(2) == '<div id="buoc-2"></div>'
+
+
+def test_header_escapes():
+    from app import ui
+    assert "&lt;b&gt;" in ui.header("<b>", "x")

@@ -122,3 +122,70 @@ def apply(st, key: str) -> None:
 
 def esc(text: str) -> str:
     return _html.escape(str(text))
+
+
+# ------------------------------------------------------------------------------------------------ thành phần HTML
+BADGE_ICONS = {"ok": "check_circle", "warn": "warning", "err": "error", "info": "info"}
+STEPS = (("①", "CEL", "description"), ("②", "CDF", "grid_on"), ("③", "Nền", "blur_on"), ("④", "Phân vị", "equalizer"),
+         ("⑤", "Polish", "tune"), ("⑥", "Gen", "genetics"), ("⑦⑧", "Dự đoán", "insights"))
+PAGE_ICONS = (":material/bar_chart:", ":material/replay:", ":material/person_search:", ":material/biotech:")
+
+
+def icon(name: str) -> str:
+    return f'<span class="ms">{esc(name)}</span>'
+
+
+def badge(text: str, kind: str = "ok") -> str:
+    """Huy hiệu trạng thái: luôn icon + chữ (không chỉ dựa vào màu)."""
+    if kind not in BADGE_ICONS:
+        raise ValueError(f"kind phải thuộc {sorted(BADGE_ICONS)}, nhận {kind!r}")
+    return f'<span class="ui-badge ui-badge--{kind}">{icon(BADGE_ICONS[kind])}{esc(text)}</span>'
+
+
+def anchor(i: int) -> str:
+    return f'<div id="buoc-{int(i)}"></div>'
+
+
+def stepper(active: int | None = None) -> str:
+    """Thanh quy trình 7 ô của trang 4; mỗi ô là liên kết tới neo #buoc-<i> của công đoạn."""
+    cells = []
+    for i, (mark, name, ic) in enumerate(STEPS, start=1):
+        cls = "ui-step is-active" if i == active else "ui-step"
+        cells.append(f'<a class="{cls}" href="#buoc-{i}" target="_self">{icon(ic)}<b>{mark}</b> {esc(name)}</a>')
+    return f'<nav class="ui-stepper">{"".join(cells)}</nav>'
+
+
+def header(title: str, sub: str) -> str:
+    return f'<div class="ui-header"><h1>{esc(title)}</h1><div class="ui-sub">{esc(sub)}</div></div>'
+
+
+def brand() -> str:
+    return (f'<div class="ui-brand">{icon("genetics")}MVP · RQ2</div>'
+            '<div class="ui-brand-sub">Phân loại LUAD/LUSC khi tập huấn luyện đích ít mẫu</div>')
+
+
+def keybox(rows: list[tuple[str, str]]) -> str:
+    body = "<br>".join(f"{esc(k)} <b>{esc(v)}</b>" for k, v in rows)
+    return f'<div class="ui-keybox"><div class="ui-k">Khoá đang xem</div>{body}</div>'
+
+
+def current() -> str:
+    """Phong cách hiện hành: session_state, nếu chưa có thì tham số URL `giaodien`, mặc định C."""
+    import streamlit as st
+    key = st.session_state.get("giaodien")
+    if key not in THEMES:
+        key = theme_from_query(st.query_params.get("giaodien"))
+        st.session_state["giaodien"] = key
+    return key
+
+
+def theme_switcher(st, current_key: str) -> str:
+    """Nút icon bảng màu mở menu A / B / C; chọn → ghi session_state và URL rồi chạy lại trang."""
+    with st.popover(":material/palette:", help="Đổi giao diện: A · Atlas, B · Journal, C · Lab dashboard"):
+        for k, t in THEMES.items():
+            if st.button(t.label, key=f"giaodien_{k}", type="primary" if k == current_key else "secondary",
+                         use_container_width=True):
+                st.session_state["giaodien"] = k
+                st.query_params["giaodien"] = k
+                st.rerun()
+    return current_key
