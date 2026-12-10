@@ -62,8 +62,9 @@ sáng, độ bão hoà, tách mù màu (ΔE ≥ 16,8), tách mắt thường (Δ
 - **Huy hiệu trạng thái** (khớp affy::rma, (g) đạt…): luôn icon + chữ, không chỉ màu; xanh `#067647` trên `#ecfdf3`,
   lỗi đỏ `#b42318` trên `#fef3f2`.
 - **Trang 4:** thêm thanh quy trình 7 ô có icon (`description` ① CEL, `grid_on` ② CDF, `blur_on` ③ Nền, `equalizer` ④
-  Phân vị, `tune` ⑤ Polish, `genetics` ⑥ Gen, `insights` ⑦⑧ Dự đoán). Thanh này là mục lục: bấm một ô thì cuộn tới khối
-  đó (neo HTML). Mỗi công đoạn là một khối/thẻ.
+  Phân vị, `tune` ⑤ Polish, `genetics` ⑥ Gen, `insights` ⑦⑧ Dự đoán). Thanh này đứng yên như hàng tab: bấm một ô thì
+  phần dưới chỉ hiện thẻ của công đoạn đó (không cuộn trang); ô đang xem tô đặc; `?buoc=1..7` mở thẳng một bước.
+  Thẻ "Kiểm nhất quán" luôn hiện dưới thẻ công đoạn.
 - Icon dùng Material Symbols Rounded mà Streamlit đã đóng gói sẵn (không cần mạng): cú pháp `:material/…:` trong chữ
   Streamlit, hoặc `<span class="material-symbols-rounded">` trong HTML tự viết.
 

@@ -81,28 +81,7 @@ def css(key: str) -> str:
     """CSS đầy đủ của một phong cách: @font-face nhúng, biến màu, base.css, <key>.css."""
     t = THEMES[theme_from_query(key)]
     rules = "\n".join(f.read_text(encoding="utf-8") for f in (HERE / "themes" / "base.css", HERE / "themes" / f"{t.key}.css"))
-    return "\n".join([_font_faces(), _vars(t), _expand_active(rules)])
-
-
-def _active_alternatives() -> list[str]:
-    """Ô của thanh bước được tô khi neo của nó là :target (bấm vào ô); chưa bấm ô nào thì tô ô 1."""
-    alts = [f'.stApp:has(#buoc-{i}:target) .ui-step[href="#buoc-{i}"]' for i in range(1, len(STEPS) + 1)]
-    return alts + ['.stApp:not(:has([id^="buoc-"]:target)) .ui-step[href="#buoc-1"]']
-
-
-def _expand_active(text: str) -> str:
-    """Mỗi bộ chọn có `.ui-step.is-active` được nhân thêm các bộ chọn :target tương ứng (CSS thuần, không cần JS)."""
-    import re
-
-    def fix(m):
-        sels = []
-        for sel in m.group(1).split(","):
-            sels.append(sel)
-            if ".ui-step.is-active" in sel:
-                pre, post = sel.split(".ui-step.is-active", 1)
-                sels += [f"{pre.strip()} {a}{post}".strip() if pre.strip() else f"{a}{post}" for a in _active_alternatives()]
-        return ",".join(sels) + "{"
-    return re.sub(r"([^{}]+)\{", fix, text)
+    return "\n".join([_font_faces(), _vars(t), rules])
 
 
 _registered = False
@@ -163,17 +142,31 @@ def badge(text: str, kind: str = "ok") -> str:
     return f'<span class="ui-badge ui-badge--{kind}">{icon(BADGE_ICONS[kind])}{esc(text)}</span>'
 
 
-def anchor(i: int) -> str:
-    return f'<div id="buoc-{int(i)}"></div>'
+def current_step() -> int:
+    """Bước đang xem của trang 4: session_state, nếu chưa có thì tham số URL `buoc`, mặc định 1."""
+    import streamlit as st
+    i = st.session_state.get("buoc")
+    if i not in range(1, len(STEPS) + 1):
+        q = st.query_params.get("buoc")
+        i = int(q) if q and q.isdigit() and 1 <= int(q) <= len(STEPS) else 1
+        st.session_state["buoc"] = i
+    return i
 
 
-def stepper(active: int | None = None) -> str:
-    """Thanh quy trình 7 ô của trang 4; mỗi ô là liên kết tới neo #buoc-<i> của công đoạn."""
-    cells = []
-    for i, (mark, name, ic) in enumerate(STEPS, start=1):
-        cls = "ui-step is-active" if i == active else "ui-step"
-        cells.append(f'<a class="{cls}" href="#buoc-{i}" target="_self">{icon(ic)}<span class="ui-step-l"><b>{mark}</b> {esc(name)}</span></a>')
-    return f'<nav class="ui-stepper">{"".join(cells)}</nav>'
+def _go_step(i: int) -> None:
+    import streamlit as st
+    st.session_state["buoc"] = i
+    st.query_params["buoc"] = str(i)
+
+
+def step_nav(st, active: int) -> None:
+    """Thanh bước đứng yên: 7 nút, bấm một nút thì trang chỉ hiện công đoạn đó (không cuộn trang)."""
+    with st.container(key="ui-steps"):
+        cols = st.columns(len(STEPS), gap="small")
+        for i, (mark, name, ic) in enumerate(STEPS, start=1):
+            cols[i - 1].button(f"{mark} {name}", icon=f":material/{ic}:", key=f"buoc_{i}",
+                               type="primary" if i == active else "secondary", use_container_width=True,
+                               on_click=_go_step, args=(i,))
 
 
 def num(x, nd: int = 2) -> str:
@@ -185,7 +178,7 @@ def num(x, nd: int = 2) -> str:
 
 def card_title(title: str, badge_html: str = "") -> str:
     """Tiêu đề thẻ: tên công đoạn bên trái, huy hiệu kiểm bên phải."""
-    return f'<div class="ui-card-head"><h4>{esc(title)}</h4>{badge_html}</div>'
+    return f'<div class="ui-card-head"><h4>{esc(title)}</h4><span class="ui-badges">{badge_html}</span></div>'
 
 
 def label_lines(ax, where: str = "peak") -> None:
@@ -206,10 +199,10 @@ def label_lines(ax, where: str = "peak") -> None:
             elif i % 2 == 0:
                 xy, off, ha = (x[j], y[j]), (-6, 2), "right"
             else:
-                k = j + int(np.nanargmin(np.abs(y[j:] - 0.5 * y[j])))
+                k = j + int(np.nanargmin(np.abs(y[j:] - 0.25 * y[j])))
                 xy, off, ha = (x[k], y[k]), (6, 4), "left"
         ax.annotate(ln.get_label(), xy, xytext=off, textcoords="offset points", ha=ha, va="center",
-                    fontsize=8, color=ln.get_color())
+                    fontsize=8, color=ln.get_color(), bbox=dict(fc=ax.get_facecolor(), ec="none", pad=1.5))
     if ax.get_legend():
         ax.get_legend().remove()
     if where == "end":

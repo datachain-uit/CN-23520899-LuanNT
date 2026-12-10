@@ -124,117 +124,117 @@ def render_stages(st, stages: S.CelStages, res: CC.CelResult, locked, probe_map:
     p, gene = _detail_probeset(res, stages, probe_map, locked)
     det = stages.detail[stages.detail.probeset == p] if p else stages.detail.iloc[0:0]
 
-    st.html(ui.stepper())
-    st.html(ui.anchor(1))
-    with st.container(border=True, key="ui-card-1"):
-        st.html(ui.card_title("① Đọc tệp CEL: cường độ thô", ui.badge(f"SHA-256 {str(m.get('sha256_cel'))[:12]}…", "info")))
-        c1, c2 = st.columns([1, 2], vertical_alignment="center")
-        fig, ax = _fig(3.0, 3.0)
-        ax.imshow(stages.image, cmap="magma"); ax.set_axis_off(); ax.set_title("ảnh chip, log₂ cường độ (thu nhỏ)", fontsize=8)
-        c1.pyplot(fig); plt.close(fig)
-        fig, ax = _fig(6.4, 3.2)
-        _hist(ax, stages.hist, "raw", "mảng này", _T().series1, ref=True)
-        ax.set_xlabel("log₂ PM thô"); ui.label_lines(ax); ax.set_yticklabels([]); ui.vn_axis(ax, 1)
-        c2.pyplot(fig); plt.close(fig)
-        st.caption(f"{ui.num(int(m.get('n_cells', 0)))} ô ({m.get('chip_rows', '?')} × {m.get('chip_cols', '?')}). Trái: ảnh chip thu nhỏ; "
-                   "phải: mật độ log₂ PM thô của mảng này so với trung bình các mảng tham chiếu.")
+    step = ui.current_step()
+    ui.step_nav(st, step)
+    if step == 1:
+        with st.container(border=True, key="ui-card-1"):
+            st.html(ui.card_title("① Đọc tệp CEL: cường độ thô", ui.badge(f"SHA-256 {str(m.get('sha256_cel'))[:12]}…", "info")))
+            c1, c2 = st.columns([1, 2], vertical_alignment="center")
+            fig, ax = _fig(3.0, 3.0)
+            ax.imshow(stages.image, cmap="magma"); ax.set_axis_off(); ax.set_title("ảnh chip, log₂ cường độ (thu nhỏ)", fontsize=8)
+            c1.pyplot(fig); plt.close(fig)
+            fig, ax = _fig(6.4, 3.2)
+            _hist(ax, stages.hist, "raw", "mảng này", _T().series1, ref=True)
+            ax.set_xlabel("log₂ PM thô"); ui.label_lines(ax); ax.set_yticklabels([]); ui.vn_axis(ax, 1)
+            c2.pyplot(fig); plt.close(fig)
+            st.caption(f"{ui.num(int(m.get('n_cells', 0)))} ô ({m.get('chip_rows', '?')} × {m.get('chip_cols', '?')}). Trái: ảnh chip thu nhỏ; "
+                       "phải: mật độ log₂ PM thô của mảng này so với trung bình các mảng tham chiếu.")
 
-    st.html(ui.anchor(2))
-    with st.container(border=True, key="ui-card-2"):
-        st.html(ui.card_title("② Ánh xạ CDF: ô → probe PM → probeset", ui.badge("hgu133plus2cdf", "info")))
-        a, b, c = st.columns(3)
-        a.metric("Số ô", ui.num(int(m.get('n_cells', 0)))); b.metric("Probe PM", ui.num(int(m.get('n_pm', 0))))
-        c.metric("Probeset", ui.num(int(m.get('n_probesets', 0))))
-        if len(det):
-            st.caption(f"Ví dụ: probeset {p} (gen {gene}), {len(det)} probe PM — cường độ thô của mảng này.")
-            st.dataframe(det[["probe", "pm_raw"]].rename(columns={"pm_raw": "PM thô"}).style.format(precision=1, decimal=",", thousands="."),
-                         hide_index=True, height=180)
+    if step == 2:
+        with st.container(border=True, key="ui-card-2"):
+            st.html(ui.card_title("② Ánh xạ CDF: ô → probe PM → probeset", ui.badge("hgu133plus2cdf", "info")))
+            a, b, c = st.columns(3)
+            a.metric("Số ô", ui.num(int(m.get('n_cells', 0)))); b.metric("Probe PM", ui.num(int(m.get('n_pm', 0))))
+            c.metric("Probeset", ui.num(int(m.get('n_probesets', 0))))
+            if len(det):
+                st.caption(f"Ví dụ: probeset {p} (gen {gene}), {len(det)} probe PM — cường độ thô của mảng này.")
+                st.dataframe(det[["probe", "pm_raw"]].rename(columns={"pm_raw": "PM thô"}).style.format(precision=1, decimal=",", thousands="."),
+                             hide_index=True, height=180)
 
-    st.html(ui.anchor(3))
-    with st.container(border=True, key="ui-card-3"):
-        exact = m.get("bg_check_max_rel", np.inf) <= K.TOL_RMA
-        st.html(ui.card_title("③ Hiệu chỉnh nền: ước lượng μ, σ, α bằng KDE",
-                              ui.badge(f"khớp preprocessCore · {m.get('bg_check_max_rel', 0):.1e}", "ok") if exact
-                              else ui.badge("KDE là ước lượng lại", "warn")))
-        a, b, c = st.columns(3)
-        a.metric("μ — trung bình nhiễu", ui.num(m.get('mu', float('nan')), 2))
-        b.metric("σ — độ lệch nhiễu", ui.num(m.get('sigma', float('nan')), 2))
-        c.metric("α — tốc độ tín hiệu", ui.num(m.get('alpha', float('nan')), 4))
-        fig, axes = plt.subplots(1, 3, figsize=(11, 2.6))
-        for ax, (which, title, mark) in zip(axes, (("m0", "KDE 1: mọi PM", "m0"), ("mu", "KDE 2: PM < m₀", "mu"), ("ms", "KDE 3: PM > μ, trừ μ", "m_s"))):
-            k = stages.kde[stages.kde.which == which]
-            ax.plot(k.x, k.density, color=_T().series1, lw=1.4)
-            if mark in m:
-                ax.axvline(m[mark], color=_T().series2, lw=1.2)
-            ax.set_title(title, fontsize=8); ax.tick_params(labelsize=7); ax.set_yticklabels([]); ui.vn_axis(ax, 0)
-        fig.tight_layout(); st.pyplot(fig); plt.close(fig)
-        fig, ax = _fig(11, 3.0)
-        _hist(ax, stages.hist, "bg", "sau", _T().series1); _hist(ax, stages.hist, "raw", "trước", _T().gray)
-        ax.set_xlabel("log₂ PM"); ui.label_lines(ax); ax.set_yticklabels([]); ui.vn_axis(ax, 1)
-        st.pyplot(fig); plt.close(fig)
-        if exact:
-            st.caption("μ, σ, α tính lại theo rma_background4.c; PM hiệu chỉnh theo công thức S̃ = a + σ·φ(a/σ)/Φ(a/σ) trùng đầu ra "
-                       f"của preprocessCore (sai khác tương đối {m.get('bg_check_max_rel', 0):.1e}).")
-        else:
-            st.caption(f"Đường KDE và μ, σ, α là ước lượng lại, không trùng tuyệt đối tham số của preprocessCore (sai khác tương đối "
-                       f"{m.get('bg_check_max_rel', float('nan')):.1e}). Tham số khớp từ đầu ra của thư viện: c = μ + ασ² = "
-                       f"{ui.num(m.get('shift_fit', float('nan')), 2)}, σ = {ui.num(m.get('sigma_fit', float('nan')), 2)}.")
-
-    st.html(ui.anchor(4))
-    with st.container(border=True, key="ui-card-4"):
-        st.html(ui.card_title("④ Chuẩn hoá phân vị và log₂", ui.badge(f"{m.get('n_arrays', '?')} mảng", "info")))
-        fig, ax = _fig(11, 3.0)
-        _hist(ax, stages.hist, "quantile", "sau (= phân phối đích)", _T().series1)
-        _hist(ax, stages.hist, "bg", "trước", _T().gray)
-        ax.set_xlabel("log₂ PM"); ui.label_lines(ax); ax.set_yticklabels([]); ui.vn_axis(ax, 1)
-        st.pyplot(fig); plt.close(fig)
-        st.caption(f"Phân phối đích là trung bình theo hạng của {m.get('n_arrays', '?')} mảng (mảng này và {m.get('n_ref', '?')} mảng "
-                   "tham chiếu); sau bước này mảng mới có đúng phân phối đích. Giá trị lấy log₂ trước median polish.")
-
-    st.html(ui.anchor(5))
-    with st.container(border=True, key="ui-card-5"):
-        rma_ok = m.get("rma_check_max_abs", np.inf) <= K.TOL_RMA
-        st.html(ui.card_title("⑤ Median polish: nhiều probe → một giá trị probeset",
-                              ui.badge(f"khớp affy::rma · {m.get('rma_check_max_abs', float('nan')):.1e}" if rma_ok else "lệch affy::rma",
-                                       "ok" if rma_ok else "err")))
-        if len(det):
-            fig, ax = _fig(11, 3.4)
-            x = det.probe.to_numpy()
-            ax.plot(x, det.pm_log2, "o-", color=_T().gray, label="log₂ PM")
-            ax.plot(x, det.pm_log2 - det.probe_effect, "o-", color=_T().series1, label="trừ hiệu ứng probe")
-            val = float(stages.probeset.get(p, np.nan))
-            ax.axhline(val, color=_T().series2, lw=1.2, ls="--")
-            ax.annotate(f"giá trị probeset = {ui.num(val, 3)}", (1.0, val), xycoords=("axes fraction", "data"), xytext=(-2, 5),
-                        textcoords="offset points", ha="right", fontsize=8, color=_T().series2)
-            ax.set_xlabel(f"probe của {p} (gen {gene})"); ui.label_lines(ax, "end")
-            ax.yaxis.set_major_formatter(lambda v, _: ui.num(v, 1))
+    if step == 3:
+        with st.container(border=True, key="ui-card-3"):
+            exact = m.get("bg_check_max_rel", np.inf) <= K.TOL_RMA
+            st.html(ui.card_title("③ Hiệu chỉnh nền: ước lượng μ, σ, α bằng KDE",
+                                  ui.badge(f"khớp preprocessCore · {m.get('bg_check_max_rel', 0):.1e}", "ok") if exact
+                                  else ui.badge("KDE là ước lượng lại", "warn")))
+            a, b, c = st.columns(3)
+            a.metric("μ — trung bình nhiễu", ui.num(m.get('mu', float('nan')), 2))
+            b.metric("σ — độ lệch nhiễu", ui.num(m.get('sigma', float('nan')), 2))
+            c.metric("α — tốc độ tín hiệu", ui.num(m.get('alpha', float('nan')), 4))
+            fig, axes = plt.subplots(1, 3, figsize=(11, 2.6))
+            for ax, (which, title, mark) in zip(axes, (("m0", "KDE 1: mọi PM", "m0"), ("mu", "KDE 2: PM < m₀", "mu"), ("ms", "KDE 3: PM > μ, trừ μ", "m_s"))):
+                k = stages.kde[stages.kde.which == which]
+                ax.plot(k.x, k.density, color=_T().series1, lw=1.4)
+                if mark in m:
+                    ax.axvline(m[mark], color=_T().series2, lw=1.2)
+                ax.set_title(title, fontsize=8); ax.tick_params(labelsize=7); ax.set_yticklabels([]); ui.vn_axis(ax, 0)
+            fig.tight_layout(); st.pyplot(fig); plt.close(fig)
+            fig, ax = _fig(11, 3.0)
+            _hist(ax, stages.hist, "bg", "sau", _T().series1); _hist(ax, stages.hist, "raw", "trước", _T().gray)
+            ax.set_xlabel("log₂ PM"); ui.label_lines(ax); ax.set_yticklabels([]); ui.vn_axis(ax, 1)
             st.pyplot(fig); plt.close(fig)
-        st.caption(f"Kiểm: kết quả từng bước trùng exprs(affy::rma) trên cùng lô, sai khác lớn nhất {m.get('rma_check_max_abs', float('nan')):.1e}.")
+            if exact:
+                st.caption("μ, σ, α tính lại theo rma_background4.c; PM hiệu chỉnh theo công thức S̃ = a + σ·φ(a/σ)/Φ(a/σ) trùng đầu ra "
+                           f"của preprocessCore (sai khác tương đối {m.get('bg_check_max_rel', 0):.1e}).")
+            else:
+                st.caption(f"Đường KDE và μ, σ, α là ước lượng lại, không trùng tuyệt đối tham số của preprocessCore (sai khác tương đối "
+                           f"{m.get('bg_check_max_rel', float('nan')):.1e}). Tham số khớp từ đầu ra của thư viện: c = μ + ασ² = "
+                           f"{ui.num(m.get('shift_fit', float('nan')), 2)}, σ = {ui.num(m.get('sigma_fit', float('nan')), 2)}.")
 
-    st.html(ui.anchor(6))
-    with st.container(border=True, key="ui-card-6"):
-        st.html(ui.card_title("⑥ Probeset → gen", ui.badge("probe đại diện của bản dựng GEO", "info")))
-        genes = CC.panel_genes(locked)
-        idx = [list(res.genes).index(g) for g in genes]
-        tab = pd.DataFrame({"gen": genes, "probeset": [probe_map.set_index("gene").probeset.get(g) for g in genes],
-                            "giá trị từ CEL": res.gene_vector[idx]})
-        if ds_vector is not None:
-            tab["giá trị bản dựng"] = np.asarray(ds_vector)[idx]
-            tab["|Δ|"] = (tab["giá trị từ CEL"] - tab["giá trị bản dựng"]).abs()
-        st.dataframe(tab.style.format(precision=4, decimal=","), hide_index=True)
+    if step == 4:
+        with st.container(border=True, key="ui-card-4"):
+            st.html(ui.card_title("④ Chuẩn hoá phân vị và log₂", ui.badge(f"{m.get('n_arrays', '?')} mảng", "info")))
+            fig, ax = _fig(11, 3.0)
+            _hist(ax, stages.hist, "quantile", "sau (= phân phối đích)", _T().series1)
+            _hist(ax, stages.hist, "bg", "trước", _T().gray)
+            ax.set_xlabel("log₂ PM"); ui.label_lines(ax); ax.set_yticklabels([]); ui.vn_axis(ax, 1)
+            st.pyplot(fig); plt.close(fig)
+            st.caption(f"Phân phối đích là trung bình theo hạng của {m.get('n_arrays', '?')} mảng (mảng này và {m.get('n_ref', '?')} mảng "
+                       "tham chiếu); sau bước này mảng mới có đúng phân phối đích. Giá trị lấy log₂ trước median polish.")
 
-    st.html(ui.anchor(7))
-    with st.container(border=True, key="ui-card-7"):
-        st.html(ui.card_title("⑦–⑧ z theo L_T và hồi quy logistic L2", ui.badge("ngưỡng 0,5", "info")))
-        zrow = res.run.z.loc[res.slot]
-        cols = st.columns(2)
-        for col, arm, prob in zip(cols, ("target_only", "mvp"), (res.p_to, res.p_mvp)):
-            col.metric(f"P(LUSC) {core.ARM_LABELS[arm]}", ui.num(prob, 3), help="ngưỡng 0,5")
-            g = res.run.panels[arm].gene.astype(str)
-            col.dataframe(pd.DataFrame({"gen": g, "z": zrow.loc[g].to_numpy()}).style.format(precision=2, decimal=","), hide_index=True)
+    if step == 5:
+        with st.container(border=True, key="ui-card-5"):
+            rma_ok = m.get("rma_check_max_abs", np.inf) <= K.TOL_RMA
+            st.html(ui.card_title("⑤ Median polish: nhiều probe → một giá trị probeset",
+                                  ui.badge(f"khớp affy::rma · {m.get('rma_check_max_abs', float('nan')):.1e}" if rma_ok else "lệch affy::rma",
+                                           "ok" if rma_ok else "err")))
+            if len(det):
+                fig, ax = _fig(11, 3.4)
+                x = det.probe.to_numpy()
+                ax.plot(x, det.pm_log2, "o-", color=_T().gray, label="log₂ PM")
+                ax.plot(x, det.pm_log2 - det.probe_effect, "o-", color=_T().series1, label="trừ hiệu ứng probe")
+                val = float(stages.probeset.get(p, np.nan))
+                ax.axhline(val, color=_T().series2, lw=1.2, ls="--")
+                ax.annotate(f"giá trị probeset = {ui.num(val, 3)}", (1.0, val), xycoords=("axes fraction", "data"), xytext=(-2, 5),
+                            textcoords="offset points", ha="right", fontsize=8, color=_T().series2)
+                ax.set_xlabel(f"probe của {p} (gen {gene})"); ui.label_lines(ax, "end")
+                ax.yaxis.set_major_formatter(lambda v, _: ui.num(v, 1))
+                st.pyplot(fig); plt.close(fig)
+            st.caption(f"Kiểm: kết quả từng bước trùng exprs(affy::rma) trên cùng lô, sai khác lớn nhất {m.get('rma_check_max_abs', float('nan')):.1e}.")
+
+    if step == 6:
+        with st.container(border=True, key="ui-card-6"):
+            st.html(ui.card_title("⑥ Probeset → gen", ui.badge("probe đại diện của bản dựng GEO", "info")))
+            genes = CC.panel_genes(locked)
+            idx = [list(res.genes).index(g) for g in genes]
+            tab = pd.DataFrame({"gen": genes, "probeset": [probe_map.set_index("gene").probeset.get(g) for g in genes],
+                                "giá trị từ CEL": res.gene_vector[idx]})
+            if ds_vector is not None:
+                tab["giá trị bản dựng"] = np.asarray(ds_vector)[idx]
+                tab["|Δ|"] = (tab["giá trị từ CEL"] - tab["giá trị bản dựng"]).abs()
+            st.dataframe(tab.style.format(precision=4, decimal=","), hide_index=True)
+
+    if step == 7:
+        with st.container(border=True, key="ui-card-7"):
+            st.html(ui.card_title("⑦–⑧ z theo L_T và hồi quy logistic L2", ui.badge("ngưỡng 0,5", "info")))
+            zrow = res.run.z.loc[res.slot]
+            cols = st.columns(2)
+            for col, arm, prob in zip(cols, ("target_only", "mvp"), (res.p_to, res.p_mvp)):
+                col.metric(f"P(LUSC) {core.ARM_LABELS[arm]}", ui.num(prob, 3), help="ngưỡng 0,5")
+                g = res.run.panels[arm].gene.astype(str)
+                col.dataframe(pd.DataFrame({"gen": g, "z": zrow.loc[g].to_numpy()}).style.format(precision=2, decimal=","), hide_index=True)
 
 def render_consistency(st, res: CC.CelResult, locked, ds_vector: np.ndarray | None, summary: dict | None):
-    st.html(ui.anchor(8))
     with st.container(border=True, key="ui-card-8"):
         if ds_vector is None:
             st.html(ui.card_title("Kiểm nhất quán"))

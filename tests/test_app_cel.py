@@ -355,11 +355,15 @@ def test_page_renders_sample(fake_package, monkeypatch):
     at.query_params["trang"] = "4"
     at.run()
     assert not at.exception, at.exception
-    text = (" ".join(m.value for m in at.markdown) + " ".join(h.value for h in at.subheader)
-            + " ".join(e.proto.body for e in at.get("html")))
-    for mark in ("①", "②", "③", "④", "⑤", "⑥", "⑦"):
-        assert mark in text, mark
-    assert "Kiểm nhất quán" in text
+    html = lambda: " ".join(e.proto.body for e in at.get("html"))
+    assert "① Đọc tệp CEL" in html() and "③ Hiệu chỉnh nền" not in html()    # mặc định bước 1, chỉ một thẻ công đoạn
+    for i, mark in enumerate(("①", "②", "③", "④", "⑤", "⑥", "⑦"), start=1):
+        at.button(key=f"buoc_{i}").click().run()
+        assert not at.exception, at.exception
+        cards = [m for m in ("①", "②", "③", "④", "⑤", "⑥", "⑦") if f'<h4>{m}' in html()]
+        assert cards == [mark], (i, cards)                                      # bấm bước i → chỉ thẻ của bước i
+        assert at.button(key=f"buoc_{i}").proto.type == "primary"
+    assert "Kiểm nhất quán" in html()
     assert any(abs(float(m.value.replace(",", ".")) - 1.0) < 1e-9 for m in at.metric if m.label == "r Pearson (mọi gen)")
 
 
@@ -391,9 +395,10 @@ def test_page4_themes(fake_package, monkeypatch, theme):
     at = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app" / "app.py"), default_timeout=600)
     at.query_params["trang"] = "4"
     at.query_params["giaodien"] = theme
+    at.query_params["buoc"] = "3"
     at.run()
     assert not at.exception, at.exception
     html = " ".join(e.proto.body for e in at.get("html"))
-    assert '<nav class="ui-stepper">' in html and 'id="buoc-3"' in html and 'id="buoc-7"' in html
-    assert "Kiểm nhất quán" in html and "Từ tệp CEL đến dự đoán" in html
+    assert len([b for b in at.button if b.key and b.key.startswith("buoc_")]) == 7
+    assert "Kiểm nhất quán" in html and "Từ tệp CEL đến dự đoán" in html and "<h4>③" in html and "<h4>①" not in html
     assert len(at.warning) == 1 and "GPL570" in at.warning[0].value        # một dải cảnh báo, không chồng hai hộp

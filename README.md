@@ -81,7 +81,7 @@ $env:KLTN_RQ2_RESULTS = "D:\path\rq2_mvp_1b7c021_results.zip"    # kết quả �
 powershell -ExecutionPolicy Bypass -File app/run_demo.ps1   # = python -m streamlit run app/app.py --theme.base light
 ```
 
-Mở thẳng một khoá bằng tham số trên URL, ví dụ `http://localhost:8501/?cohort=gse37745&n_t=5&k=5&split=0&subset=0&trang=2&chay=1` (`trang` 1–4, `chay=1` chạy lại ngay). Ảnh màn hình ở `app/screenshots/`.
+Mở thẳng một khoá bằng tham số trên URL, ví dụ `http://localhost:8501/?cohort=gse37745&n_t=5&k=5&split=0&subset=0&trang=2&chay=1` (`trang` 1–4, `chay=1` chạy lại ngay; trang 4 có thêm `buoc` 1–7 để mở thẳng một công đoạn). Ảnh màn hình ở `app/screenshots/`.
 
 **Giao diện.** Ba phong cách dùng chung nền sáng: C "Lab dashboard" (mặc định), A "Atlas", B "Journal". Đổi bằng nút bảng màu
 ở góc phải tiêu đề hoặc tham số `?giaodien=a|b|c`. Thiết kế ở `app/ui/DESIGN.md`. Font Be Vietnam Pro, JetBrains Mono,

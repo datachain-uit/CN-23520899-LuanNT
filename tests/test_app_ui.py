@@ -71,13 +71,9 @@ def test_badge_has_icon_and_text():
         ui.badge("x", "green")
 
 
-def test_stepper_and_anchor():
+def test_steps_table():
     from app import ui
-    h = ui.stepper(active=2)
-    for mark, _, icon in ui.STEPS:
-        assert mark in h and icon in h
-    assert h.count('<a class="ui-step') == 7 and "is-active" in h and 'href="#buoc-2"' in h
-    assert ui.anchor(2) == '<div id="buoc-2"></div>'
+    assert [m for m, _, _ in ui.STEPS] == ["①", "②", "③", "④", "⑤", "⑥", "⑦⑧"]
 
 
 def test_header_escapes():
@@ -115,12 +111,10 @@ def test_num_vietnamese():
     assert ui.num(1234.5, 1) == "1.234,5"
 
 
-def test_stepper_active_by_target():
+def test_css_hides_deploy_and_styles_step_bar():
     from app import ui
     c = ui.css("b")
-    assert '.stApp:has(#buoc-4:target) .ui-step[href="#buoc-4"]' in c
-    assert '.stApp:not(:has([id^="buoc-"]:target)) .ui-step[href="#buoc-1"]' in c
-    assert 'stAppDeployButton' in c
+    assert "stAppDeployButton" in c and ".st-key-ui-steps" in c and "buoc-" not in c
 
 
 def test_card_title_escapes_and_holds_badge():
