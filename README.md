@@ -92,6 +92,37 @@ python -m pytest tests/test_app_acceptance.py
 
 Thiếu biến môi trường thì các test cần dữ liệu thật bị bỏ qua và in lý do.
 
+### Chức năng 4: từ tệp CEL đến dự đoán (QĐ344, nhánh `demo-cel`)
+
+Trang 4 hiển thị công đoạn 0–8 (đọc CEL, CDF → PM, hiệu chỉnh nền với μ, σ, α, chuẩn hoá phân vị và log₂, median polish,
+probe → gen, z theo L_T, hồi quy logistic L2) cho khoá GSE37745 / lần chia 0 / tập con 0 / n_T = 5 / k = 5, kèm kiểm nhất
+quán với giá trị của bản dựng và xác suất đã khoá. Chỉ GPL570 và GSE37745; không phải công cụ chẩn đoán. Thiết kế và kế
+hoạch: `app/cel/DESIGN.md`, `app/cel/PLAN.md`.
+
+- **Bệnh nhân Te_T (tính sẵn):** đọc gói kết quả của `app/cel/kaggle_cel_pipeline.ipynb` (57 bệnh nhân, RMA của affy với
+  139 mảng tham chiếu ngoài Te_T); không cần R.
+- **Tải tệp CEL (cần R):** chạy `app/cel/rma_stages.R` trên máy với tập tham chiếu; mỗi tệp vài phút.
+
+```powershell
+$env:KLTN_CEL_RESULTS = "D:\path\cel_gse37745_split0_subset0_nt5_<commit7>.zip"   # gói tính sẵn
+python -m streamlit run app/app.py          # mở trang 4, hoặc http://localhost:8501/?trang=4
+```
+
+Tải tệp lên cần R ≥ 4.3 và các gói Bioconductor, cùng thư mục chứa 139 tệp CEL tham chiếu (GSE37745_RAW.tar, bỏ 57
+bệnh nhân Te_T; danh sách ở `raw_manifest.csv` của gói):
+
+```powershell
+Rscript -e "install.packages(c('BiocManager','jsonlite')); BiocManager::install(c('affy','preprocessCore','hgu133plus2cdf'))"
+$env:KLTN_CEL_REF = "D:\path\gse37745_cel_ref"
+```
+
+Kiểm (f), (g), (h) của Review 09/12 Bảng 3 (ngưỡng ở `app/cel/checks.py`); bảng probe đại diện `app/cel/gse37745_probe_map.csv`
+đã qua (f) với sai khác 0 (`app/cel/gse37745_probe_map.json`):
+
+```powershell
+python -m pytest tests/test_app_cel.py -rs
+```
+
 ## Survey v3.1 (E0–E7, dùng chung với RQ1 khoá luận) — 29/10/2026 (QĐ15, QĐ18–QĐ20)
 
 v3.1 = gói v3 (26/10) ghép lên HEAD `2508a2a` của đội code: giữ `dataset_path()`, `dataset_seed_id()`, `build_v3_splits.py`
