@@ -1,0 +1,76 @@
+{
+ "files": [
+  {
+   "family": "BeVietnamPro",
+   "weight": 400,
+   "ttf": "BeVietnamPro-400.ttf",
+   "woff": "BeVietnamPro-400.woff",
+   "source_url": "https://raw.githubusercontent.com/google/fonts/main/ofl/bevietnampro/BeVietnamPro-Regular.ttf",
+   "source_sha256": "cd1ef6e9d7db28ad5cdb88a65ccbe693870e60d340b791f349d248342b4fe4c3"
+  },
+  {
+   "family": "BeVietnamPro",
+   "weight": 500,
+   "ttf": "BeVietnamPro-500.ttf",
+   "woff": "BeVietnamPro-500.woff",
+   "source_url": "https://raw.githubusercontent.com/google/fonts/main/ofl/bevietnampro/BeVietnamPro-Medium.ttf",
+   "source_sha256": "b60832bfa0fcd015158112c64d7e3fdad3b0c6287d1823f85a3103636e845268"
+  },
+  {
+   "family": "BeVietnamPro",
+   "weight": 600,
+   "ttf": "BeVietnamPro-600.ttf",
+   "woff": "BeVietnamPro-600.woff",
+   "source_url": "https://raw.githubusercontent.com/google/fonts/main/ofl/bevietnampro/BeVietnamPro-SemiBold.ttf",
+   "source_sha256": "bd8e27eb02720b9d91e59e4f10a90878643219f25ce6a8d9a4f06a8a88d3bb71"
+  },
+  {
+   "family": "BeVietnamPro",
+   "weight": 700,
+   "ttf": "BeVietnamPro-700.ttf",
+   "woff": "BeVietnamPro-700.woff",
+   "source_url": "https://raw.githubusercontent.com/google/fonts/main/ofl/bevietnampro/BeVietnamPro-Bold.ttf",
+   "source_sha256": "7f738fe5c43c8872807b20e2d30d42163618de8a4daf7f48a939adac32c16847"
+  },
+  {
+   "family": "JetBrainsMono",
+   "weight": 400,
+   "ttf": "JetBrainsMono-400.ttf",
+   "woff": "JetBrainsMono-400.woff",
+   "source_url": "https://raw.githubusercontent.com/google/fonts/main/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf",
+   "source_sha256": "48715a42ec242c21e9f02692891e147d022299a52e48d5e413e1a942193ffeda"
+  },
+  {
+   "family": "JetBrainsMono",
+   "weight": 500,
+   "ttf": "JetBrainsMono-500.ttf",
+   "woff": "JetBrainsMono-500.woff",
+   "source_url": "https://raw.githubusercontent.com/google/fonts/main/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf",
+   "source_sha256": "48715a42ec242c21e9f02692891e147d022299a52e48d5e413e1a942193ffeda"
+  },
+  {
+   "family": "SourceSerif4",
+   "weight": 600,
+   "ttf": "SourceSerif4-600.ttf",
+   "woff": "SourceSerif4-600.woff",
+   "source_url": "https://raw.githubusercontent.com/google/fonts/main/ofl/sourceserif4/SourceSerif4%5Bopsz,wght%5D.ttf",
+   "source_sha256": "97b2d4da6e3cb494b5a1e66ae176914d852ccabef49e0c02c0df25f3e39aca0b"
+  },
+  {
+   "family": "InterGreek",
+   "weight": 400,
+   "ttf": "InterGreek-400.ttf",
+   "woff": "InterGreek-400.woff",
+   "source_url": "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf",
+   "source_sha256": "29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031"
+  },
+  {
+   "family": "InterGreek",
+   "weight": 600,
+   "ttf": "InterGreek-600.ttf",
+   "woff": "InterGreek-600.woff",
+   "source_url": "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf",
+   "source_sha256": "29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031"
+  }
+ ]
+}
