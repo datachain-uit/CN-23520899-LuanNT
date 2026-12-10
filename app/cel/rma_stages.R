@@ -4,7 +4,7 @@
 #   Rscript rma_stages.R --new <tệp.CEL[.gz]> --ref-list <ref.txt> --out <thư mục> [--detail <probesets.txt>]
 #
 # Các bước gọi đúng hàm mà affy::rma dùng (pm → rma.background.correct → normalize.quantiles → log2 → median polish theo
-# probeNames) và kiểm cột của mảng mới trùng exprs(affy::rma(...)) trên cùng lô (≤ 1e−6); không khớp thì thoát mã 3.
+# probeNames, phần median polish do chính affy::rma làm trên PM đã chuẩn hoá) và kiểm cột của mảng mới trùng exprs(affy::rma(...)) trên cùng lô (≤ 1e−6); không khớp thì thoát mã 3.
 # μ, σ, α (preprocessCore không trả ra R) tính lại theo rma_background4.c (KDE Epanechnikov, nrd0, 16.384 điểm) và kiểm
 # bằng PM hiệu chỉnh của thư viện (bg_check_max_rel). Thêm: dịch chuyển c = μ + ασ² và σ khớp trực tiếp từ đầu ra của
 # thư viện (shift_fit, sigma_fit), dùng khi KDE tính lại không trùng.
@@ -65,8 +65,12 @@ pn <- probeNames(ab)
 bg <- rma.background.correct(pm_all, copy = TRUE)
 qn <- normalize.quantiles(bg, copy = TRUE)
 lg <- log2(qn)
-summ <- subColSummarizeMedianpolish(lg, pn)
 ref_rma <- exprs(rma(ab, verbose = FALSE))
+# Median polish: đưa PM đã qua nền + quantile của mình vào lại AffyBatch và để affy::rma (không nền, không chuẩn hoá) tự log2
+# và tóm tắt. Không dùng preprocessCore::subColSummarizeMedianpolish: bản dựng không đa luồng trên Kaggle trả sai
+# (238717_at: 3,30 so với 7,11 của affy::rma và stats::medpolish).
+pm(ab) <- qn
+summ <- exprs(rma(ab, background = FALSE, normalize = FALSE, verbose = FALSE))
 common <- intersect(rownames(summ), rownames(ref_rma))
 rma_check <- max(abs(summ[common, j] - ref_rma[common, j]))
 
