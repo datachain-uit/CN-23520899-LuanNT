@@ -119,7 +119,11 @@ bệnh nhân Te_T; danh sách ở `raw_manifest.csv` của gói):
 ```powershell
 Rscript -e "install.packages(c('BiocManager','jsonlite')); BiocManager::install(c('affy','preprocessCore','hgu133plus2cdf'))"
 $env:KLTN_CEL_REF = "D:\path\gse37745_cel_ref"
+$env:R_LIBS_USER = "D:\path\R-lib"          # chỉ khi các gói cài vào thư viện riêng
 ```
+
+Ứng dụng tự tìm `Rscript` trên PATH hoặc bản R mới nhất trong `C:\Program Files\R` (trình cài R trên Windows không thêm
+vào PATH); đặt `KLTN_RSCRIPT` để chọn bản khác. Thiếu gói nào, trang 4 báo đúng tên gói.
 
 Kiểm (f), (g), (h) của Review 09/12 Bảng 3 (ngưỡng ở `app/cel/checks.py`); bảng probe đại diện `app/cel/gse37745_probe_map.csv`
 đã qua (f) với sai khác 0 (`app/cel/gse37745_probe_map.json`):

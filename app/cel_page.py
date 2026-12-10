@@ -6,6 +6,7 @@ lên (cần Rscript và KLTN_CEL_REF). Công đoạn 0–5 do app/cel/rma_stages
 
 from __future__ import annotations
 
+import functools
 import gzip
 import hashlib
 import os
@@ -20,6 +21,12 @@ matplotlib.use("Agg")                     # không cần giao diện; an toàn k
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np
 import pandas as pd
+
+try:                                   # các hàm thuần (run_upload, r_available) vẫn dùng được khi không có streamlit
+    from streamlit import cache_resource as st_cache_resource
+except ImportError:                    # pragma: no cover
+    def st_cache_resource(**_):
+        return lambda f: f
 
 from app import core
 from app import ui
@@ -49,12 +56,48 @@ def _check_cel(data: bytes) -> None:
         raise CelInputError("tệp CEL không phải của mảng HG-U133 Plus 2.0 (GPL570)")
 
 
+R_PACKAGES = ("affy", "preprocessCore", "hgu133plus2cdf", "jsonlite")
+R_INSTALL_ROOTS = tuple(Path(os.environ.get(v, "")) / "R" for v in ("ProgramFiles", "LOCALAPPDATA") if os.environ.get(v))
+
+
+def _r_version_key(p: Path):
+    return tuple(int(x) for x in p.parents[1].name.removeprefix("R-").split(".") if x.isdigit())
+
+
+def rscript() -> str | None:
+    """KLTN_RSCRIPT, rồi Rscript trên PATH, rồi bản R mới nhất trong thư mục cài đặt (trình cài R trên Windows
+    không thêm bin vào PATH)."""
+    if os.environ.get("KLTN_RSCRIPT"):
+        return os.environ["KLTN_RSCRIPT"]
+    hit = shutil.which("Rscript")
+    if hit:
+        return hit
+    found = [p for root in R_INSTALL_ROOTS for p in root.glob("R-*/bin/Rscript.exe")]
+    return str(max(found, key=_r_version_key)) if found else None
+
+
+@functools.lru_cache(maxsize=8)
+def _missing_r_packages(exe: str, libs: str) -> tuple[str, ...]:
+    """Gói R còn thiếu (libs = R_LIBS_USER lúc hỏi, để đổi biến thì hỏi lại)."""
+    code = f"cat(Filter(function(p) !requireNamespace(p, quietly=TRUE), c({','.join(repr(p) for p in R_PACKAGES)})))"
+    try:
+        r = subprocess.run([exe, "-e", code], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return R_PACKAGES
+    return tuple(r.stdout.split()) if r.returncode == 0 else R_PACKAGES
+
+
 def r_available() -> tuple[bool, str]:
-    if shutil.which("Rscript") is None:
-        return False, "không tìm thấy Rscript (cài R và các gói affy, preprocessCore, hgu133plus2cdf, jsonlite)"
+    exe = rscript()
+    if exe is None:
+        return False, "không tìm thấy Rscript (cài R, hoặc đặt KLTN_RSCRIPT trỏ tới Rscript.exe)"
     ref = os.environ.get("KLTN_CEL_REF")
     if not ref or not any(p.name.upper().endswith((".CEL", ".CEL.GZ")) for p in Path(ref).glob("*")):
         return False, "KLTN_CEL_REF chưa trỏ tới thư mục tệp CEL tham chiếu (139 mảng GSE37745 ngoài Te_T)"
+    missing = _missing_r_packages(exe, os.environ.get("R_LIBS_USER", ""))
+    if missing:
+        return False, (f"R ({exe}) thiếu gói {', '.join(missing)}; cài gói hoặc đặt R_LIBS_USER trỏ tới thư viện "
+                       "đã cài các gói này")
     return True, ""
 
 
@@ -71,7 +114,7 @@ def run_upload(cel_bytes: bytes, ref_dir: Path, detail_probesets: list[str], tim
         (tmp / "ref.txt").write_text("\n".join(refs), encoding="utf-8")
         (tmp / "detail.txt").write_text("\n".join(detail_probesets), encoding="utf-8")
         try:
-            r = subprocess.run(["Rscript", str(R_SCRIPT), "--new", str(new), "--ref-list", str(tmp / "ref.txt"), "--out", str(tmp / "out"),
+            r = subprocess.run([rscript() or "Rscript", str(R_SCRIPT), "--new", str(new), "--ref-list", str(tmp / "ref.txt"), "--out", str(tmp / "out"),
                                 "--detail", str(tmp / "detail.txt")], capture_output=True, text=True, timeout=timeout_s)
         except subprocess.TimeoutExpired as exc:
             raise RuntimeError(f"Rscript chạy quá {timeout_s // 60} phút") from exc
@@ -266,6 +309,23 @@ def render_consistency(st, res: CC.CelResult, locked, ds_vector: np.ndarray | No
 TITLE = "Từ tệp CEL đến dự đoán"
 
 
+def _stamp(src: Path, sid: str) -> float:
+    """Dấu thời gian của dữ liệu một bệnh nhân trong gói (zip: cả tệp; thư mục: thư mục mẫu) — đổi gói thì tính lại."""
+    d = src / sid
+    times = [src.stat().st_mtime]
+    if d.is_dir():
+        times += [d.stat().st_mtime] + [f.stat().st_mtime for f in d.iterdir()]
+    return max(times)
+
+
+@st_cache_resource(show_spinner="Chấm điểm bệnh nhân (khoá demo)…", max_entries=64)
+def _scored(src: str, sid: str, stamp: float, _context, _pi, _pmap):
+    """Đọc gói và chấm điểm một bệnh nhân. Chỉ phụ thuộc (gói, mã bệnh nhân, dấu thời gian): context, π và bảng probe
+    là của khoá demo cố định nên không vào khoá cache. Kết quả chỉ được đọc, không sửa."""
+    stages = S.load_sample(Path(src), sid)
+    return stages, CC.score_cel(stages, _pmap, _context, _pi, sid)
+
+
 def render(st, head=None):
     """Trang 4. `head(title, sub, note)` vẽ tiêu đề và dải cảnh báo của trang (app.py); thiếu thì dùng st.subheader."""
     cohort, split, subset, n_t, k = K.KEY
@@ -305,15 +365,14 @@ def render(st, head=None):
             head(TITLE, key_sub, CEL_NOTE); st.error("Gói kết quả không có bệnh nhân nào của Te_T.")
             return
         sid = c_sid.selectbox("Bệnh nhân Te_T", ids)
-        stages = S.load_sample(Path(src), sid)
+        stages, res = _scored(src, sid, _stamp(Path(src), sid), context, pi, pmap)
         try:
             summary = __import__("json").loads(S.read_text(Path(src), "summary.json"))
         except FileNotFoundError:
             summary = None
-        res = CC.score_cel(stages, pmap, context, pi, sid)
         y = int(locked.scores.set_index(locked.scores.sample_id.astype(str)).loc[sid, "y_true"])
         head(TITLE, f"{cohort.upper()} · bệnh nhân {sid} · nhãn thật {'LUSC' if y == 1 else 'LUAD'}", CEL_NOTE)
-        render_stages(st, stages, res, locked, pmap, ctx.Xt[rows[sid]])
+        st.fragment(render_stages)(st, stages, res, locked, pmap, ctx.Xt[rows[sid]])   # bấm tab chỉ chạy lại phần này
         render_consistency(st, res, locked, ctx.Xt[rows[sid]], summary)
         return
 
@@ -326,13 +385,20 @@ def render(st, head=None):
     if up is None:
         return
     detail = pmap[pmap.gene.isin(CC.panel_genes(locked))].probeset.tolist()
-    try:
-        with st.spinner("Chạy RMA (affy) với tập tham chiếu — vài phút…"):
-            stages = run_upload(up.getvalue(), Path(os.environ["KLTN_CEL_REF"]), detail)
-    except (CelInputError, RuntimeError) as exc:
-        st.error(str(exc))
-        return
+    data = up.getvalue()
+    key = hashlib.sha256(data).hexdigest()
+    kept = st.session_state.get("cel_upload")
+    if kept and kept[0] == key:                       # cùng tệp: dùng lại kết quả RMA của phiên, không chạy R lại
+        stages = kept[1]
+    else:
+        try:
+            with st.spinner("Chạy RMA (affy) với tập tham chiếu — vài phút…"):
+                stages = run_upload(data, Path(os.environ["KLTN_CEL_REF"]), detail)
+        except (CelInputError, RuntimeError) as exc:
+            st.error(str(exc))
+            return
+        st.session_state["cel_upload"] = (key, stages)
     res = CC.score_cel(stages, pmap, context, pi, None)
     st.caption(f"Vector được đặt vào hàng của bệnh nhân {res.slot} (Te_T) để chấm điểm; chỉ đọc điểm của hàng đó.")
-    render_stages(st, stages, res, locked, pmap, None)
+    st.fragment(render_stages)(st, stages, res, locked, pmap, None)
     render_consistency(st, res, locked, None, None)

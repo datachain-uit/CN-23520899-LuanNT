@@ -305,15 +305,35 @@ def test_run_upload_rejects_non_cel(tmp_path, monkeypatch):
 
 
 def test_r_available_reason(monkeypatch, tmp_path):
-    import shutil
     from app import cel_page as CP
-    monkeypatch.setattr(shutil, "which", lambda name: None)
+    monkeypatch.setattr(CP, "rscript", lambda: None)
     ok, why = CP.r_available()
     assert not ok and "Rscript" in why
-    monkeypatch.setattr(shutil, "which", lambda name: "/usr/bin/Rscript")
+    monkeypatch.setattr(CP, "rscript", lambda: "/usr/bin/Rscript")
     monkeypatch.setenv("KLTN_CEL_REF", str(tmp_path))
     ok, why = CP.r_available()
     assert not ok and "KLTN_CEL_REF" in why
+    (tmp_path / "a.CEL.gz").write_bytes(b"x")
+    monkeypatch.setattr(CP, "_missing_r_packages", lambda exe, libs: ("affy", "hgu133plus2cdf"))
+    ok, why = CP.r_available()
+    assert not ok and "affy" in why and "R_LIBS_USER" in why          # báo đúng gói thiếu và cách trỏ thư viện
+    monkeypatch.setattr(CP, "_missing_r_packages", lambda exe, libs: ())
+    assert CP.r_available() == (True, "")
+
+
+def test_rscript_found_outside_path(monkeypatch, tmp_path):
+    """Trên Windows trình cài R không thêm bin vào PATH: tìm bản R mới nhất trong thư mục cài đặt."""
+    import shutil
+    from app import cel_page as CP
+    monkeypatch.delenv("KLTN_RSCRIPT", raising=False)
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    for v in ("R-4.4.1", "R-4.6.2"):
+        (tmp_path / v / "bin").mkdir(parents=True)
+        (tmp_path / v / "bin" / "Rscript.exe").write_bytes(b"")
+    monkeypatch.setattr(CP, "R_INSTALL_ROOTS", (tmp_path,))
+    assert CP.rscript() == str(tmp_path / "R-4.6.2" / "bin" / "Rscript.exe")
+    monkeypatch.setenv("KLTN_RSCRIPT", str(tmp_path / "R-4.4.1" / "bin" / "Rscript.exe"))
+    assert CP.rscript().endswith("R-4.4.1\\bin\\Rscript.exe") or CP.rscript().endswith("R-4.4.1/bin/Rscript.exe")
 
 
 def test_page_missing_results(monkeypatch, tmp_path):
@@ -402,3 +422,38 @@ def test_page4_themes(fake_package, monkeypatch, theme):
     assert len([b for b in at.button if b.key and b.key.startswith("buoc_")]) == 7
     assert "Kiểm nhất quán" in html and "Từ tệp CEL đến dự đoán" in html and "<h4>③" in html and "<h4>①" not in html
     assert len(at.warning) == 1 and "GPL570" in at.warning[0].value        # một dải cảnh báo, không chồng hai hộp
+
+
+def test_tab_switch_reuses_scores(fake_package, monkeypatch):
+    """Chuyển tab không chấm điểm lại (cache theo bệnh nhân) và quay lại tab cũ ra đúng số cũ."""
+    pytest.importorskip("streamlit", reason="cần streamlit (requirements-app.txt)")
+    from streamlit.testing.v1 import AppTest
+    from app.cel import cel_core as CC
+    from app import cel_page as CP
+    root, ids = fake_package
+    monkeypatch.setenv("KLTN_CEL_RESULTS", str(root))
+    CP._scored.clear()
+    calls = []
+    real = CC.score_cel
+    monkeypatch.setattr(CC, "score_cel", lambda *a, **k: calls.append(a[-1]) or real(*a, **k))
+    at = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app" / "app.py"), default_timeout=600)
+    at.query_params["trang"] = "4"
+    at.run()
+    at.button(key="buoc_3").click().run()
+    first = [(m.label, m.value) for m in at.metric]
+    for i in (5, 7, 1, 3):
+        at.button(key=f"buoc_{i}").click().run()
+        assert not at.exception, at.exception
+    assert [(m.label, m.value) for m in at.metric] == first
+    assert len(calls) == 1, calls                      # chỉ chấm một lần cho bệnh nhân đang xem
+
+
+def test_score_cache_key_follows_package_change(tmp_path):
+    from app import cel_page as CP
+    (tmp_path / "GSM1").mkdir()
+    f = tmp_path / "GSM1" / "stages.json"
+    f.write_text("{}")
+    before = CP._stamp(tmp_path, "GSM1")
+    import os, time
+    os.utime(f, (time.time() + 60, time.time() + 60))
+    assert CP._stamp(tmp_path, "GSM1") > before       # gói đổi → khoá cache đổi → chấm lại
