@@ -318,6 +318,7 @@ def test_r_available_reason(monkeypatch, tmp_path):
 
 def test_page_missing_results(monkeypatch, tmp_path):
     _need_real()
+    pytest.importorskip("streamlit", reason="cần streamlit (requirements-app.txt)")
     from streamlit.testing.v1 import AppTest
     monkeypatch.setenv("KLTN_CEL_RESULTS", str(tmp_path / "khong_co.zip"))
     at = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app" / "app.py"), default_timeout=300)
@@ -346,6 +347,7 @@ def fake_package(demo_key, tmp_path_factory):
 
 
 def test_page_renders_sample(fake_package, monkeypatch):
+    pytest.importorskip("streamlit", reason="cần streamlit (requirements-app.txt)")
     from streamlit.testing.v1 import AppTest
     root, ids = fake_package
     monkeypatch.setenv("KLTN_CEL_RESULTS", str(root))

@@ -168,8 +168,12 @@ def run_one(gsm):
     return gsm, r.returncode, time.time() - t, r.stderr[-1500:]
 
 rma_log = []
+first = run_one(te[0])                         # chạy thử một bệnh nhân trước: lỗi của script R lộ ngay, không mất 57 lần chạy
+print(first[0], 'exit', first[1], f'{first[2] / 60:.1f} phút', first[3])
+assert first[1] == 0, f'rma_stages.R lỗi ở {first[0]} (mã {first[1]}): sửa trước khi chạy cả Te_T'
+rma_log.append({'gsm': first[0], 'exit': first[1], 'seconds': round(first[2], 1)})
 with cf.ThreadPoolExecutor(N_PARALLEL) as ex:
-    for gsm, code, sec, err in ex.map(run_one, te):
+    for gsm, code, sec, err in ex.map(run_one, te[1:]):
         rma_log.append({'gsm': gsm, 'exit': code, 'seconds': round(sec, 1)})
         print(gsm, 'exit', code, f'{sec / 60:.1f} phút', err if code else '')
 bad = [r for r in rma_log if r['exit'] != 0]
