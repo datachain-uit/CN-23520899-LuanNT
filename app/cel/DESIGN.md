@@ -33,7 +33,7 @@ Phản mục tiêu (chạy được nhưng vẫn là thất bại)
 
 - Cổng 18:00 ngày 12/12 (QĐ344); việc bắt buộc của bản thảo làm trước (QĐ346).
 - Tính toán nặng và tải dữ liệu chạy trên Kaggle, không trên máy cá nhân.
-- Mã mới chỉ ở `app/` (gồm `app/cel/`), `tests/test_app_cel.py`, `notebooks/kaggle/`, `requirements-app.txt`, README.
+- Mã mới chỉ ở `app/` (gồm `app/cel/`, cả notebook Kaggle và tài liệu này), `tests/test_app_cel.py`, `requirements-app.txt`, README: đúng danh sách tệp được phép của kiểm (d) trong `tests/test_app_acceptance.py`.
 - Commit với tên LuanNT, không có dòng đồng tác giả; push bằng tài khoản lfreedom2750.
 - Test và ngưỡng (g), (h) commit trước khi chạy (g), (h).
 
@@ -91,7 +91,7 @@ Vào: một tệp CEL mới, danh sách tệp tham chiếu, thư mục ra. Ra: k
 
 ### 5.4. Gói kết quả tính sẵn (C)
 
-- Notebook Kaggle `notebooks/kaggle/cel_pipeline_gse37745.ipynb`: tải RAW, ghi SHA-256, chạy (f), rồi chạy
+- Notebook Kaggle `app/cel/kaggle_cel_pipeline.ipynb`: tải RAW, ghi SHA-256, chạy (f), rồi chạy
   `rma_stages.R` cho từng bệnh nhân Te_T với tập tham chiếu (57 lần RMA trên 140 mảng), rồi (g), (h).
 - Định dạng mỗi bệnh nhân: `<sample_id>/stages.json` (tham số, số đếm, phiên bản gói, SHA-256 của tệp CEL) và
   `<sample_id>/arrays.npz` (ảnh thu nhỏ, histogram từng công đoạn, đường KDE, phân vị tham chiếu, giá trị probeset,
