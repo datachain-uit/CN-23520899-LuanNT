@@ -83,3 +83,27 @@ def test_stepper_and_anchor():
 def test_header_escapes():
     from app import ui
     assert "&lt;b&gt;" in ui.header("<b>", "x")
+
+
+def _need_real():
+    if not (os.environ.get("KLTN_DATA_ROOT") and os.environ.get("KLTN_RQ2_RESULTS")):
+        pytest.skip("cần KLTN_DATA_ROOT và KLTN_RQ2_RESULTS")
+
+
+@pytest.mark.parametrize("page", ["1", "2", "3"])
+def test_app_each_theme_runs(page):
+    _need_real()
+    pytest.importorskip("streamlit", reason="cần streamlit (requirements-app.txt)")
+    from streamlit.testing.v1 import AppTest
+    from app import core
+    metrics = {}
+    for theme in ("a", "c", "zz"):
+        at = AppTest.from_file(str(REPO / "app" / "app.py"), default_timeout=300)
+        for k, v in {"cohort": "gse37745", "n_t": "5", "k": "5", "split": "0", "subset": "0", "trang": page, "chay": "1",
+                     "giaodien": theme}.items():
+            at.query_params[k] = v
+        at.run()
+        assert not at.exception, at.exception
+        assert at.warning[0].value == core.DISCLAIMER
+        metrics[theme] = [(m.label, m.value) for m in at.metric]
+    assert metrics["a"] == metrics["c"] == metrics["zz"]

@@ -66,3 +66,10 @@
 
 /* Khối có viền (st.container(border=True)) */
 [data-testid="stVerticalBlockBorderWrapper"] { background: var(--surface); }
+
+/* Màu nhấn thay màu đỏ mặc định của Streamlit (nút chính, nút radio, viền khi chọn) */
+[data-testid="stBaseButton-primary"] { background: var(--accent) !important; border-color: var(--accent) !important; color: #fff !important; }
+[data-testid="stBaseButton-primary"]:hover { filter: brightness(1.1); }
+[data-testid="stRadioOption"]:has(input:checked) > div > div:first-child { background: var(--accent) !important; border-color: var(--accent) !important; }
+[data-baseweb="select"] > div:focus-within { border-color: var(--accent) !important; }
+[data-testid="stSidebar"] [data-testid="stRadioOption"] { padding: .2rem .35rem; }
