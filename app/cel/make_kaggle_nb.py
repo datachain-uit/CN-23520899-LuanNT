@@ -31,7 +31,7 @@ R_TIMEOUT_S = 3600
 GEO = 'https://ftp.ncbi.nlm.nih.gov/geo'
 URLS = {'raw': f'{GEO}/series/GSE37nnn/GSE37745/suppl/GSE37745_RAW.tar',
         'series': f'{GEO}/series/GSE37nnn/GSE37745/matrix/GSE37745_series_matrix.txt.gz',
-        'annot': f'{GEO}/platforms/GPL570nnn/GPL570/annot/GPL570.annot.gz'}
+        'annot': f'{GEO}/platforms/GPLnnn/GPL570/annot/GPL570.annot.gz'}
 REPO_DIR = Path('/tmp/CN-23520899-LuanNT')
 WORK_ROOT = Path('/kaggle/working/kltn_data')
 GEO_DIR = Path('/tmp/geo')
