@@ -156,7 +156,8 @@ def test_e_app_runs_each_page_without_error(locked, page):
     """(e) Ứng dụng chạy được: mỗi trang chạy hết không lỗi, trang 2 và 3 chạy lại một khoá qua tham số URL."""
     testing = pytest.importorskip("streamlit.testing.v1")
     at = testing.AppTest.from_file(str(REPO / "app" / "app.py"), default_timeout=300)
-    for name, value in {"cohort": "gse10245", "n_t": "5", "k": "3", "split": "1", "subset": "2", "trang": page, "chay": "1"}.items():
+    for name, value in {"cohort": "gse10245", "n_t": "5", "k": "3", "split": "1", "subset": "2", "trang": page, "chay": "1",
+                        "ghichu": "1"}.items():          # dải cảnh báo đang tạm ẩn mặc định; ?ghichu=1 hiện lại
         at.query_params[name] = value
     at.run()
     assert not at.exception, at.exception

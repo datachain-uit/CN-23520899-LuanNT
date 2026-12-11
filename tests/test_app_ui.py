@@ -96,7 +96,7 @@ def test_app_each_theme_runs(page):
     for theme in ("a", "c", "zz"):
         at = AppTest.from_file(str(REPO / "app" / "app.py"), default_timeout=300)
         for k, v in {"cohort": "gse37745", "n_t": "5", "k": "5", "split": "0", "subset": "0", "trang": page, "chay": "1",
-                     "giaodien": theme}.items():
+                     "giaodien": theme, "ghichu": "1"}.items():
             at.query_params[k] = v
         at.run()
         assert not at.exception, at.exception
@@ -121,3 +121,21 @@ def test_card_title_escapes_and_holds_badge():
     from app import ui
     h = ui.card_title("③ <x>", ui.badge("khớp", "ok"))
     assert "&lt;x&gt;" in h and "ui-badge--ok" in h and h.startswith('<div class="ui-card-head">')
+
+
+@pytest.mark.parametrize("page", ["1", "4"])
+def test_notes_hidden_by_default(page, monkeypatch):
+    """Dải ghi chú vàng tạm ẩn mặc định; ?ghichu=1 (hoặc KLTN_GHI_CHU=1) hiện lại."""
+    pytest.importorskip("streamlit", reason="cần streamlit (requirements-app.txt)")
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.delenv("KLTN_GHI_CHU", raising=False)
+    at = AppTest.from_file(str(REPO / "app" / "app.py"), default_timeout=600)
+    at.query_params["trang"] = page
+    at.run()
+    assert not at.exception, at.exception
+    assert len(at.warning) == 0
+    at = AppTest.from_file(str(REPO / "app" / "app.py"), default_timeout=600)
+    at.query_params["trang"] = page
+    at.query_params["ghichu"] = "1"
+    at.run()
+    assert len(at.warning) == 1

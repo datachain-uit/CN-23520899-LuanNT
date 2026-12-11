@@ -416,6 +416,7 @@ def test_page4_themes(fake_package, monkeypatch, theme):
     at.query_params["trang"] = "4"
     at.query_params["giaodien"] = theme
     at.query_params["buoc"] = "3"
+    at.query_params["ghichu"] = "1"
     at.run()
     assert not at.exception, at.exception
     html = " ".join(e.proto.body for e in at.get("html"))
