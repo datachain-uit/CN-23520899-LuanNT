@@ -140,7 +140,7 @@ elif page == PAGES[0]:
     plt.close(fig)
     own = kav[kav.cohort == cohort].rename(columns={"auroc_mvp_mean": "MVP", "auroc_ref_mean": "Target-only", "delta": "Δ"})
     right.dataframe(own[["n_t", "MVP", "Target-only", "Δ"]].style.format(**fmt3), hide_index=True)
-    card.caption("Trung bình theo k ∈ {2, 3, 5}; các ô của Bảng 5.12. Đường đậm là cohort đang chọn.")
+    card.caption("Trung bình theo k ∈ {2, 3, 5}; các ô của bảng AUROC theo cohort ở Chương 5. Đường đậm là cohort đang chọn.")
 
 elif run is None:
     head(page.split(". ", 1)[1], KEY_SUB)

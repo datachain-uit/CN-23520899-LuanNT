@@ -100,7 +100,7 @@ def summary_table(per: pd.DataFrame, n_t: str, k: int) -> pd.DataFrame:
 
 
 def k_avg_table(per: pd.DataFrame, cohort: str, ks=K_AVG) -> pd.DataFrame:
-    """Bảng 5.12: AUROC của MVP và target-only trung bình theo k ∈ {2, 3, 5} (mọi lần chạy, mọi k cùng trọng số), Δ = MVP − target-only."""
+    """Bảng AUROC theo cohort (Chương 5): AUROC của MVP và target-only trung bình theo k ∈ {2, 3, 5} (mọi lần chạy, mọi k cùng trọng số), Δ = MVP − target-only."""
     out = []
     for n_t in sorted(per.n_t.unique(), key=n_t_sort_key):
         try:

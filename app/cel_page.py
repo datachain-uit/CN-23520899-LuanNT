@@ -35,7 +35,9 @@ from app.cel import checks as K
 from app.cel import stages_io as S
 
 R_SCRIPT = Path(__file__).resolve().parent / "cel" / "rma_stages.R"
-CEL_NOTE = ("Chỉ GPL570 và GSE37745; tập tham chiếu là bệnh nhân của chính cohort; chưa đánh giá tệp CEL của phòng thí nghiệm "
+CEL_NOTE = ("Chức năng thử nghiệm: chưa đạt kiểm chấp nhận (h) đặt trước, hai bệnh nhân đổi nhãn tại ngưỡng 0,5; "
+            "xác suất ở trang này không thay kết quả đã khoá. "
+            "Chỉ GPL570 và GSE37745; tập tham chiếu là bệnh nhân của chính cohort; chưa đánh giá tệp CEL của phòng thí nghiệm "
             "khác; xác suất là đầu ra của mô hình, chưa hiệu chuẩn; không phải công cụ chẩn đoán.")
 SOURCES = ("Bệnh nhân Te_T (tính sẵn)", "Tải tệp CEL (cần R)")
 
