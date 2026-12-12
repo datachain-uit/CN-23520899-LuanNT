@@ -5,13 +5,11 @@ Cần KLTN_DATA_ROOT (dữ liệu đã xử lý, bản chia) và KLTN_RQ2_RESULT
 
 from __future__ import annotations
 
-import os
 import sys
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import pandas as pd
-
 import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -26,10 +24,6 @@ T = ui.THEMES[theme]
 _hdr = st.container()          # tiêu đề + cảnh báo của trang, điền khi đã biết trang đang xem
 
 
-# Dải ghi chú vàng (giới hạn phạm vi) TẠM ẨN mặc định; ?ghichu=1 hoặc KLTN_GHI_CHU=1 để hiện lại.
-SHOW_NOTES = st.query_params.get("ghichu") == "1" or os.environ.get("KLTN_GHI_CHU") == "1"
-
-
 def head(title: str, sub: str, note: str = core.DISCLAIMER) -> None:
     """Tiêu đề riêng của trang, nút đổi giao diện ở góc phải, một dải cảnh báo."""
     with _hdr:
@@ -37,8 +31,7 @@ def head(title: str, sub: str, note: str = core.DISCLAIMER) -> None:
         left.html(ui.header(title, sub))
         with right:
             ui.theme_switcher(st, theme)
-        if SHOW_NOTES:
-            st.warning(note, icon=":material/info:")
+        st.warning(note, icon=":material/info:")
 
 
 @st.cache_data(show_spinner="Đọc kết quả đã khoá…")
