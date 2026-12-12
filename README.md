@@ -78,10 +78,15 @@ Cài và chạy từ gốc kho:
 pip install -r requirements.txt -r requirements-app.txt
 $env:KLTN_DATA_ROOT = "D:\KLTN\20_Du-lieu\experiment-data-v3"   # dữ liệu đã xử lý và fewshot_splits.csv
 $env:KLTN_RQ2_RESULTS = "D:\path\rq2_mvp_1b7c021_results.zip"    # kết quả đã khoá (zip hoặc thư mục RQ2_mvp)
-python -m streamlit run app/app.py
+powershell -ExecutionPolicy Bypass -File app/run_demo.ps1   # = python -m streamlit run app/app.py --theme.base light
 ```
 
-Mở thẳng một khoá bằng tham số trên URL, ví dụ `http://localhost:8501/?cohort=gse37745&n_t=5&k=5&split=0&subset=0&trang=2&chay=1` (`trang` 1–3, `chay=1` chạy lại ngay). Ba ảnh màn hình ở `app/screenshots/`.
+Mở thẳng một khoá bằng tham số trên URL, ví dụ `http://localhost:8501/?cohort=gse37745&n_t=5&k=5&split=0&subset=0&trang=2&chay=1` (`trang` 1–4, `chay=1` chạy lại ngay; trang 4 có thêm `buoc` 1–7 để mở thẳng một công đoạn). Ảnh màn hình ở `app/screenshots/`.
+
+**Giao diện.** Ba phong cách dùng chung nền sáng: C "Lab dashboard" (mặc định), A "Atlas", B "Journal". Đổi bằng nút bảng màu
+ở góc phải tiêu đề hoặc tham số `?giaodien=a|b|c`. Thiết kế ở `app/ui/DESIGN.md`. Font Be Vietnam Pro, JetBrains Mono,
+Source Serif 4 và Inter (phần Hy Lạp, ký hiệu toán) được nhúng sẵn trong `app/ui/fonts/` (giấy phép SIL OFL 1.1,
+`app/ui/fonts/OFL.txt`), không tải từ mạng; dựng lại bằng `python app/ui/build_fonts.py`.
 
 Kiểm chấp nhận, gồm (a)–(d) của Review 04/12 Bảng 9:
 
@@ -91,6 +96,41 @@ python -m pytest tests/test_app_acceptance.py
 ```
 
 Thiếu biến môi trường thì các test cần dữ liệu thật bị bỏ qua và in lý do.
+
+### Chức năng 4: từ tệp CEL đến dự đoán (QĐ344, nhánh `demo-cel`)
+
+Trang 4 hiển thị công đoạn 0–8 (đọc CEL, CDF → PM, hiệu chỉnh nền với μ, σ, α, chuẩn hoá phân vị và log₂, median polish,
+probe → gen, z theo L_T, hồi quy logistic L2) cho khoá GSE37745 / lần chia 0 / tập con 0 / n_T = 5 / k = 5, kèm kiểm nhất
+quán với giá trị của bản dựng và xác suất đã khoá. Chỉ GPL570 và GSE37745; không phải công cụ chẩn đoán. Thiết kế và kế
+hoạch: `app/cel/DESIGN.md`, `app/cel/PLAN.md`.
+
+- **Bệnh nhân Te_T (tính sẵn):** đọc gói kết quả của `app/cel/kaggle_cel_pipeline.ipynb` (57 bệnh nhân, RMA của affy với
+  139 mảng tham chiếu ngoài Te_T); không cần R.
+- **Tải tệp CEL (cần R):** chạy `app/cel/rma_stages.R` trên máy với tập tham chiếu; mỗi tệp vài phút.
+
+```powershell
+$env:KLTN_CEL_RESULTS = "D:\path\cel_gse37745_split0_subset0_nt5_<commit7>.zip"   # gói tính sẵn
+python -m streamlit run app/app.py          # mở trang 4, hoặc http://localhost:8501/?trang=4
+```
+
+Tải tệp lên cần R ≥ 4.3 và các gói Bioconductor, cùng thư mục chứa 139 tệp CEL tham chiếu (GSE37745_RAW.tar, bỏ 57
+bệnh nhân Te_T; danh sách ở `raw_manifest.csv` của gói):
+
+```powershell
+Rscript -e "install.packages(c('BiocManager','jsonlite')); BiocManager::install(c('affy','preprocessCore','hgu133plus2cdf'))"
+$env:KLTN_CEL_REF = "D:\path\gse37745_cel_ref"
+$env:R_LIBS_USER = "D:\path\R-lib"          # chỉ khi các gói cài vào thư viện riêng
+```
+
+Ứng dụng tự tìm `Rscript` trên PATH hoặc bản R mới nhất trong `C:\Program Files\R` (trình cài R trên Windows không thêm
+vào PATH); đặt `KLTN_RSCRIPT` để chọn bản khác. Thiếu gói nào, trang 4 báo đúng tên gói.
+
+Kiểm (f), (g), (h) của Review 09/12 Bảng 3 (ngưỡng ở `app/cel/checks.py`); bảng probe đại diện `app/cel/gse37745_probe_map.csv`
+đã qua (f) với sai khác 0 (`app/cel/gse37745_probe_map.json`):
+
+```powershell
+python -m pytest tests/test_app_cel.py -rs
+```
 
 ## Survey v3.1 (E0–E7, dùng chung với RQ1 khoá luận) — 29/10/2026 (QĐ15, QĐ18–QĐ20)
 

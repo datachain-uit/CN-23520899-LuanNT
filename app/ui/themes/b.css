@@ -1,0 +1,10 @@
+/* B · Journal: như một hình trong bài báo — tiêu đề serif, khối không viền, gạch trên 2px, chú thích "Hình". */
+.stApp h1, .stApp h2, .stApp h3, .ui-header h1 { font-weight: 600; color: var(--accent); }
+.ui-header { border-bottom: 1px solid var(--border); padding-bottom: .6rem; }
+[class*="st-key-ui-card"] { border: none !important; border-top: 2px solid var(--accent) !important; border-radius: 0 !important; background: transparent; }
+[data-testid="stMetric"] { border: none; border-top: 2px solid var(--accent); border-radius: 0; background: transparent; padding-left: 0; }
+.stApp [data-testid="stCaptionContainer"] p { font-family: 'Source Serif 4', var(--body-font); font-size: .86rem; color: #333; }
+.ui-badge { border-radius: 4px; }
+.st-key-ui-steps [data-testid="stBaseButton-primary"] { background: transparent !important; color: var(--accent) !important; border: 2px solid var(--accent) !important; border-radius: 4px; }
+.st-key-ui-steps [data-testid="stBaseButton-primary"] [data-testid="stIconMaterial"] { color: var(--accent); }
+.st-key-ui-steps button { border-radius: 4px; }

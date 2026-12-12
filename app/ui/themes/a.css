@@ -1,0 +1,7 @@
+/* A · Atlas: cổng dữ liệu kiểu EMBL-EBI — dải tiêu đề xanh mòng két, khối viền mảnh. */
+.ui-header { background: linear-gradient(90deg, #0b5e66, #0f7c85); border-radius: 10px; padding: 1rem 1.2rem; }
+.ui-header h1, .ui-header .ui-sub { color: #fff !important; }
+.ui-header .ui-sub { opacity: .85; }
+[class*="st-key-ui-card"] { border-color: var(--border) !important; border-radius: 8px; }
+.stApp h3 { color: #0b5e66; }
+[data-testid="stMetric"] { background: #f3f7f8; }

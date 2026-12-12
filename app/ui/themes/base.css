@@ -1,0 +1,103 @@
+/* Phần chung của ba phong cách; màu và font lấy từ biến :root do app/ui sinh. */
+.stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] { background: var(--bg); color: var(--text); }
+.stApp, .stApp p, .stApp li, .stApp label, .stApp input, .stApp button, .stApp textarea, .stApp td, .stApp th,
+.stApp [data-testid="stMarkdownContainer"], .stApp [data-testid="stCaptionContainer"],
+.stApp [data-testid="stMetricLabel"], .stApp [data-testid="stMetricValue"], .stApp [data-baseweb="select"] * {
+  font-family: var(--body-font);
+}
+.stApp h1, .stApp h2, .stApp h3, .stApp h4, .ui-header h1 { font-family: var(--heading-font); color: var(--text); letter-spacing: -0.01em; }
+.stApp code, .ui-mono { font-family: var(--mono-font); font-size: .86em; }
+[data-testid="stIconMaterial"], .ms {
+  font-family: 'Material Symbols Rounded' !important; font-weight: normal; font-style: normal; line-height: 1;
+  letter-spacing: normal; text-transform: none; white-space: nowrap; font-feature-settings: 'liga'; -webkit-font-smoothing: antialiased;
+}
+.ms { font-size: 1.15em; vertical-align: -0.2em; }
+
+/* Thanh trên cùng của Streamlit: trong suốt */
+[data-testid="stHeader"] { background: transparent; }
+[data-testid="stMainBlockContainer"] { padding-top: 2.2rem; max-width: 1280px; }
+
+/* Thanh bên */
+[data-testid="stSidebar"] { background: var(--sidebar); border-right: 1px solid var(--border); }
+[data-testid="stSidebar"] h2 { font-size: .78rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; }
+.ui-brand { display: flex; gap: .55rem; align-items: center; font-weight: 700; font-size: 1.02rem; color: var(--text); }
+.ui-brand .ms { color: var(--accent); font-size: 1.7rem; }
+.ui-brand-sub { color: var(--muted); font-size: .8rem; margin: .15rem 0 .6rem; line-height: 1.35; }
+.ui-keybox { border: 1px solid var(--border); border-radius: 10px; padding: .55rem .7rem; font-size: .82rem; color: var(--text); background: var(--surface); line-height: 1.6; }
+.ui-keybox b { font-weight: 600; }
+.ui-keybox .ui-k { color: var(--muted); font-size: .7rem; text-transform: uppercase; letter-spacing: .07em; }
+
+/* Đầu trang */
+.ui-header h1 { font-size: 1.75rem; font-weight: 700; margin: 0; padding: 0; line-height: 1.2; }
+.ui-header .ui-sub { color: var(--muted); font-size: .92rem; margin-top: .25rem; }
+
+/* Hộp cảnh báo */
+[data-testid="stAlert"] [data-testid="stAlertContainer"] { border-radius: 10px; }
+
+/* Ô số liệu */
+[data-testid="stMetric"] { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: .6rem .85rem; }
+[data-testid="stMetricLabel"] p { color: var(--muted); font-size: .8rem; }
+[data-testid="stMetricValue"] { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); font-size: 1.6rem; }
+
+/* Tiêu đề khối */
+.stApp h3 { font-size: 1.12rem; font-weight: 600; }
+
+/* Huy hiệu */
+.ui-badge { display: inline-flex; gap: .3rem; align-items: center; padding: .18rem .6rem; border-radius: 999px; font-size: .8rem; font-weight: 500; line-height: 1.4; }
+.ui-badge .ms { font-size: 1rem; vertical-align: 0; }
+.ui-badge--ok { background: #ecfdf3; color: #067647; }
+.ui-badge--warn { background: #fffaeb; color: #93370d; }
+.ui-badge--err { background: #fef3f2; color: #b42318; }
+.ui-badge--info { background: #eff4ff; color: #1d4ed8; }
+
+/* Thanh quy trình (trang 4) */
+  background: var(--surface); color: var(--muted); font-size: .78rem; text-decoration: none !important; line-height: 1.25; }
+
+/* Nút đổi phong cách */
+[data-testid="stPopover"] button { border-radius: 10px; }
+.ui-swatch { display: inline-block; width: .8rem; height: .8rem; border-radius: 3px; vertical-align: -.1em; margin-right: .35rem; }
+
+/* Khối có viền (st.container(border=True)) */
+[class*="st-key-ui-card"] { background: var(--surface); }
+
+/* Màu nhấn thay màu đỏ mặc định của Streamlit (nút chính, nút radio, viền khi chọn) */
+[data-testid="stBaseButton-primary"] { background: var(--accent) !important; border-color: var(--accent) !important; color: #fff !important; }
+[data-testid="stBaseButton-primary"]:hover { filter: brightness(1.1); }
+[data-testid="stRadioOption"]:has(input:checked) > div > div:first-child { background: var(--accent) !important; border-color: var(--accent) !important; }
+[data-baseweb="select"] > div:focus-within { border-color: var(--accent) !important; }
+
+/* Ẩn nút Deploy và menu ⋮ của Streamlit (không thuộc ứng dụng) */
+[data-testid="stAppDeployButton"], [data-testid="stMainMenu"], [data-testid="stToolbarActions"] { display: none !important; }
+
+/* Tiêu đề thẻ: tên công đoạn trái, huy hiệu phải */
+.ui-card-head { display: flex; justify-content: space-between; align-items: center; gap: .6rem; margin: 0 0 .2rem; flex-wrap: wrap; }
+.ui-card-head h4 { margin: 0 !important; padding: 0 !important; font-size: 1.12rem; font-weight: 600; font-family: var(--heading-font); color: var(--text); }
+.ui-badge { font-family: var(--body-font); }
+
+
+/* Thanh bên: danh sách trang (ẩn nút tròn), trang đang xem nền nhạt */
+[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] { gap: .15rem; width: 100%; }
+[data-testid="stSidebar"] [data-testid="stRadioOption"] { width: 100%; padding: .45rem .6rem !important; border-radius: 8px; margin: 0 !important; }
+[data-testid="stSidebar"] [data-testid="stRadioOption"] > div > div:first-child { display: none !important; }
+[data-testid="stSidebar"] [data-testid="stRadioOption"]:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+[data-testid="stSidebar"] [data-testid="stRadioOption"]:has(input:checked) { background: color-mix(in srgb, var(--accent) 11%, transparent); }
+[data-testid="stSidebar"] [data-testid="stRadioOption"]:has(input:checked) p, [data-testid="stSidebar"] [data-testid="stRadioOption"]:has(input:checked) .stIconMaterial,
+[data-testid="stSidebar"] [data-testid="stRadioOption"]:has(input:checked) [data-testid="stIconMaterial"] { color: var(--accent) !important; font-weight: 600; }
+[data-testid="stSidebar"] [data-testid="stExpander"] details { border-color: var(--border); border-radius: 10px; background: var(--surface); }
+[data-testid="stSidebar"] [data-testid="stRadioOption"] [data-testid="stIconMaterial"] { font-size: 1.25rem; margin-right: .25rem; }
+/* Màn hẹp (máy chiếu 1024 px): thanh bước luôn một hàng; nút bảng màu không bị bóp */
+[data-testid="stPopover"] button { min-width: 3.2rem; }
+
+/* Thanh bước trang 4: hàng nút đứng yên, icon trên nhãn dưới; nút của bước đang xem tô đặc */
+.st-key-ui-steps { margin: .2rem 0 .4rem; }
+.st-key-ui-steps [data-testid="stHorizontalBlock"] { gap: .45rem; flex-wrap: nowrap; }
+.st-key-ui-steps [data-testid="stColumn"] { min-width: 0; }
+.st-key-ui-steps button { min-height: 4.1rem; border-radius: 10px; padding: .45rem .2rem; }
+.st-key-ui-steps button span[data-has-shortcut] { display: flex !important; flex-direction: column; align-items: center; gap: .15rem; }
+.st-key-ui-steps button [data-testid="stIconMaterial"] { font-size: 1.4rem; margin: 0 !important; }
+.st-key-ui-steps button p { font-size: .86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-key-ui-steps [data-testid="stBaseButton-secondary"] { background: var(--surface); border-color: var(--border); color: var(--muted); }
+.st-key-ui-steps [data-testid="stBaseButton-secondary"] [data-testid="stIconMaterial"] { color: var(--accent); }
+.st-key-ui-steps [data-testid="stBaseButton-secondary"]:hover { border-color: var(--accent); color: var(--accent); }
+@media (max-width: 1100px) { .st-key-ui-steps button p { font-size: .74rem; } }
+.ui-badges { display: inline-flex; gap: .4rem; flex-wrap: wrap; }
