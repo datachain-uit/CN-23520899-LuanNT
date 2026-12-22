@@ -1,0 +1,165 @@
+% BMC Bioinformatics, Research article.
+% Springer Nature template, December 2024 version (sn-jnl.cls and sn-vancouver-num.bst unchanged).
+% referee: double spacing; lineno: line numbers.
+% Outline: working/04_outline.md. Every sentence with a result needs a CL code from working/03_claims.md.
+\documentclass[referee,lineno,pdflatex,sn-vancouver-num]{sn-jnl}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx}
+\usepackage{multirow}
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage{booktabs}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+
+\theoremstyle{thmstyleone}
+\newtheorem{proposition}{Proposition}
+\raggedbottom
+
+\begin{document}
+
+% Working title (candidate 1 of 3 in working/04_outline.md).
+\title[Source-guided penalty weights for gene panel selection]{Source-guided penalty weights for few-shot gene panel selection under a fixed budget: a prespecified evaluation across four cohorts and two platforms}
+
+% TODO: author list, order, affiliations and corresponding author.
+\author*[1]{\fnm{First} \sur{Author}}\email{to-be-completed@example.org}
+\affil*[1]{\orgname{To be completed}}
+
+% At most 350 words, no citations.
+\abstract{\textbf{Background:} To be written.
+
+\textbf{Results:} To be written.
+
+\textbf{Conclusions:} To be written.}
+
+% 3 to 10 keywords.
+\keywords{gene selection, transfer learning, penalized logistic regression, small sample size, lung cancer}
+
+\maketitle
+
+\section{Background}\label{sec:background}
+To be written.
+
+% 1 small panels for new cohorts; 2 external information in sparse models, Table 1; 3 gap; 4 question and contributions C1-C4
+
+\section{Methods}\label{sec:methods}
+\subsection{Study design and aim}
+To be written.
+
+\subsection{Cohorts and quality control}
+To be written.
+
+\subsection{Gene mapping and shared gene space}
+To be written.
+
+\subsection{Few-shot design}
+To be written.
+
+\subsection{Problem setting}
+To be written.
+
+\subsection{Source-guided penalty weights}
+To be written.
+
+\subsection{Selecting exactly \texorpdfstring{$k$}{k} genes}
+To be written.
+
+\subsection{Choice of \texorpdfstring{$\gamma$}{gamma}}
+To be written.
+
+\subsection{Properties and cost}
+To be written.
+
+\subsection{Comparators}
+To be written.
+
+\subsection{Classifier and metrics}
+To be written.
+
+\subsection{Hypotheses and decision rules}
+To be written.
+
+\subsection{Statistical analysis}
+To be written.
+
+\subsection{Sensitivity and mechanism analyses}
+To be written.
+
+\subsection{Blinding, checks and software}
+To be written.
+
+% Includes the statement on the use of large language models.
+
+\section{Results}\label{sec:results}
+\subsection{Results by cohort}
+To be written.
+
+\subsection{Comparison with target-only selection} % CL01, CL02
+To be written.
+
+\subsection{Comparison with simple transfer and knowledge panels} % CL04, CL06
+To be written.
+
+\subsection{Sensitivity to the splits and the second platform} % CL03, CL05
+To be written.
+
+\subsection{Panel stability} % CL08, CL09
+To be written.
+
+\subsection{Where the gain comes from} % CL11, CL13, CL14
+To be written.
+
+\subsection{Permuted source labels} % CL10, CL12
+To be written.
+
+\subsection{Descriptive comparison with ptLasso and Trans-GLM} % CL07
+To be written.
+
+
+\section{Discussion}\label{sec:discussion}
+To be written.
+
+
+\section{Conclusions}\label{sec:conclusions}
+To be written.
+
+
+\backmatter
+
+\bmhead{List of abbreviations}
+To be written.
+
+
+\section*{Declarations}
+\bmhead{Ethics approval and consent to participate}
+To be written.
+
+\bmhead{Consent for publication}
+To be written.
+
+\bmhead{Availability of data and materials}
+To be written.
+
+\bmhead{Competing interests}
+To be written.
+
+\bmhead{Funding}
+To be written.
+
+\bmhead{Authors' contributions}
+To be written.
+
+\bmhead{Acknowledgements}
+To be written.
+
+
+\bmhead{Additional files}
+To be written.
+
+
+% Lists the whole bibliography while the text is empty; remove once citations are in place.
+\nocite{*}
+\bibliography{references}
+
+\end{document}
