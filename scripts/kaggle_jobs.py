@@ -38,7 +38,9 @@ Review 08/11/2026 (QĐ70): `pin_versions` — trước khi chạy, numpy, pandas
 versions trong config.json của E1b, E7 đã khôi phục; lệch thì dừng mã 2 và in lệnh pip install == cần chạy.
 Review 08/11/2026 (QĐ53b, Mục 8.5): việc `rq1_sens_b` cho độ nhạy RQ1 phần (b); không cần khôi phục output nào.
 Review 20/11/2026 (QĐ234; lịch QĐ335): việc `w6_mvp_20` chạy MVP trên 20 lần chia của B1 (W6). `stage` chép tệp đầu vào vào đúng chỗ
-script đọc, kiểm SHA-256 trước và sau khi chép; sai mã băm thì dừng mã 2. Cổng G2 ở bước verify; G1 ở scripts/make_w6_tables.py.
+script script đọc, kiểm SHA-256 trước và sau khi chép; sai mã băm thì dừng mã 2. Cổng G2 ở bước verify; G1 ở scripts/make_w6_tables.py.
+Bài 2 (26/12/2026): `e8_gate`, `e8_sexlabel`, `e8_sexbalanced` là đối chứng "nguồn trả lời một câu hỏi khác" (nhãn nguồn = giới tính). Cả ba khôi phục
+output `rq2_mvp` để ghim phiên bản và chạy scripts/check_e8_gate.py ở bước verify.
 """
 
 from __future__ import annotations
@@ -311,6 +313,23 @@ def build_jobs() -> dict[str, Job]:
                  gates=[["scripts/check_rq2_equality.py", "--rq2-dir", W6_OUT, "--e1b-dir", "B1_E1b_20", "--e7-dir", "B1_E7_20",
                          "--n-t", "5", "10", "20", "--no-ihc"]],
                  pin_versions=[f"B1_E1b_20/{d}/config.json" for d in GEO] + [f"B1_E7_20/{d}/config.json" for d in GEO], parallel=1, hours="3–6"))
+    # ----------------------------------------------------------------- E8 của bài 2 (26/12/2026): nguồn trả lời một câu hỏi khác
+    main_run = {"requires": [f"RQ2_mvp/{d}/{f}" for d in GEO for f in ("rq2_mvp_per_run.csv", "rq2_source_pi.csv", "config.json")],
+                "restore_from": ["rq2_mvp"], "pin_versions": [f"RQ2_mvp/{d}/config.json" for d in GEO]}
+    e8_k, e8_gamma = ["--k", "2", "3", "4", "5", "10"], ["--gamma", "0", "0.5", "1", "2"]
+    J.append(Job("e8_gate", "E8 · 17/01", "Cổng G1 của E8: --source-label class cho lại đúng từng dòng đã khoá, GSE10245, n_T = 5, nhánh mvp và d3",
+                 [["scripts/run_rq2_mvp.py", "--datasets", "gse10245", *e8_k, *e8_gamma, "--n-t", "5", "--arms", "mvp", "d3", "--source-label", "class",
+                   "--save-scores", "--n-jobs", "4", "--out", "RQ2_e8_gate"]],
+                 ["RQ2_e8_gate/gse10245"], gates=[["scripts/check_e8_gate.py", "--mode", "class"]], parallel=1, hours="<0,5", **main_run))
+    for mode, label, what in (("sexlabel", "sex", "giới tính, đủ 1016 mẫu"), ("sexbalanced", "sex_balanced", "giới tính, cân bằng trong từng loại mô học, 738 mẫu")):
+        J.append(Job(f"e8_{mode}", "E8 · 17/01", f"Đối chứng E8: nhãn nguồn là {what}. Phương pháp (mọi mức n_T) và select-on-source, pooled "
+                     "(n_T ∈ {5, 10, 20}), bốn cohort; cổng G2, G3, G4 ở bước verify",
+                     [["scripts/run_rq2_mvp.py", "--datasets", *GEO, *e8_k, *e8_gamma, "--arms", "mvp", "--source-label", label, "--save-scores", "--n-jobs", "2",
+                       "--out", f"RQ2_mvp_{mode}"],
+                      ["scripts/run_rq2_mvp.py", "--datasets", *GEO, *e8_k, "--n-t", "5", "10", "20", "--arms", "d3", "--source-label", label, "--save-scores",
+                       "--n-jobs", "2", "--out", f"RQ2_d3_{mode}"]],
+                     [f"RQ2_mvp_{mode}/{d}" for d in GEO] + [f"RQ2_d3_{mode}/{d}" for d in GEO],
+                     gates=[["scripts/check_e8_gate.py", "--mode", mode]], parallel=2, hours="5–7", **main_run))
     return {j.name: j for j in J}
 
 

@@ -208,6 +208,19 @@ EXPERIMENTS = [
         "Một phiên. Khôi phục đúng thứ tự: output `rq2_mvp` (`rq2_mvp_1b7c021_results.zip`) rồi `b1_results.zip` của survey (B1_splits, "
         "B1_E1b_20, B1_E7_20; trùng kho survey c6dc186). Push nhánh và ghim `REPO_COMMIT` trước khi chạy.",
         repo_branch="rq2-mvp", repo_url="https://github.com/datachain-uit/CN-23520899-LuanNT.git", pip_pins=True),
+    Experiment(
+        "kaggle_e8_source_label.ipynb", "Bài 2 — E8: nguồn trả lời một câu hỏi khác (nhãn nguồn = giới tính)",
+        "Nhãn của TCGA là giới tính trong metadata.csv thay cho LUAD / LUSC; nhãn đích, bản chia, k, γ, seed, bộ phân loại không đổi. Hai bản nguồn: "
+        "`sex` (1016 mẫu) → `RQ2_mvp_sexlabel/`, `RQ2_d3_sexlabel/`; `sex_balanced` (738 mẫu, cùng số nam nữ trong từng loại mô học) → `RQ2_mvp_sexbalanced/`, "
+        "`RQ2_d3_sexbalanced/`.\n"
+        "Nghiệm thu: `JOB_OK`; config.json traceable; cổng `scripts/check_e8_gate.py` in `E8_GATE_OK` (nhãn nguồn, π ≥ 0,9, target-only trùng lần chạy chính). "
+        "Cổng không đạt: dừng và báo, không sửa tay. Bảng sinh ở máy cá nhân bằng `scripts/make_e8_tables.py`, đã commit và push trước khi mở kết quả.",
+        ["e8_gate", "e8_sexlabel", "e8_sexbalanced"],
+        "1. `e8_gate` (dưới nửa giờ). Không đạt thì dừng.\n"
+        "2. `e8_sexlabel` và `e8_sexbalanced`: hai phiên, chạy song song được.\n\n"
+        "Mỗi phiên khôi phục output `rq2_mvp` (`rq2_mvp_1b7c021_results.zip`). Nếu `run` dừng mã 2 vì lệch phiên bản, dán dòng `PIP_PINS` mà nó in ra. "
+        "Push nhánh và ghim `REPO_COMMIT` trước khi chạy.",
+        repo_branch="paper2", repo_url="https://github.com/datachain-uit/CN-23520899-LuanNT.git", pip_pins=True),
 ]
 
 JOB_LINE_PREFIX = "JOB = "

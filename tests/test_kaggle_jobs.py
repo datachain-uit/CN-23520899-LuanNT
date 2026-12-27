@@ -234,8 +234,11 @@ def test_rq2_notebook_clones_rq2_branch_and_survey_notebooks_stay_on_survey_bran
     for name in ("kaggle_rq2_early.ipynb", "kaggle_rq2_mvp.ipynb", "kaggle_rq1_sensitivity_b.ipynb", "kaggle_rq4_h4b_noihc.ipynb", "kaggle_qd182_d3_shuffled.ipynb", "kaggle_w6_mvp_20.ipynb"):
         rq2 = _config_source(REPO / "notebooks" / "kaggle" / name)
         assert "REPO_BRANCH = 'rq2-mvp'" in rq2 and "REPO_URL = 'https://github.com/datachain-uit/CN-23520899-LuanNT.git'" in rq2
+    e8 = _config_source(REPO / "notebooks" / "kaggle" / "kaggle_e8_source_label.ipynb")          # bài 2: mã ở nhánh paper2
+    assert "REPO_BRANCH = 'paper2'" in e8 and "REPO_URL = 'https://github.com/datachain-uit/CN-23520899-LuanNT.git'" in e8
     for exp in mk.EXPERIMENTS:
-        if exp.file not in ("kaggle_rq2_early.ipynb", "kaggle_rq2_mvp.ipynb", "kaggle_rq1_sensitivity_b.ipynb", "kaggle_rq4_h4b_noihc.ipynb", "kaggle_qd182_d3_shuffled.ipynb", "kaggle_w6_mvp_20.ipynb"):
+        if exp.file not in ("kaggle_rq2_early.ipynb", "kaggle_rq2_mvp.ipynb", "kaggle_rq1_sensitivity_b.ipynb", "kaggle_rq4_h4b_noihc.ipynb", "kaggle_qd182_d3_shuffled.ipynb", "kaggle_w6_mvp_20.ipynb",
+                            "kaggle_e8_source_label.ipynb"):
             other = _config_source(REPO / "notebooks" / "kaggle" / exp.file)
             assert "REPO_BRANCH = 'survey-v2-code'" in other and "REPO_URL = 'https://github.com/datachain-uit/RNA-Seq-FS-Survey.git'" in other, exp.file
     assert "REPO_BRANCH = 'survey-v2-code'" in _config_source(REPO / "notebooks" / "kaggle_survey_v3_runner.ipynb")
@@ -342,7 +345,7 @@ def _code_cells(path: Path) -> list[str]:
     return ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code"]
 
 
-@pytest.mark.parametrize("name", ["kaggle_rq2_mvp.ipynb", "kaggle_w6_mvp_20.ipynb"])
+@pytest.mark.parametrize("name", ["kaggle_rq2_mvp.ipynb", "kaggle_w6_mvp_20.ipynb", "kaggle_e8_source_label.ipynb"])
 def test_rq2_mvp_notebook_has_pip_pins_installed_before_any_import(name):
     """QĐ70: PIP_PINS ở ô cấu hình (mặc định rỗng); Gate 2 cài đúng ==phiên bản trước khi import numpy/pandas/scipy/sklearn."""
     cells = _code_cells(REPO / "notebooks" / "kaggle" / name)
@@ -353,7 +356,7 @@ def test_rq2_mvp_notebook_has_pip_pins_installed_before_any_import(name):
     assert not any("import numpy" in c or "import pandas" in c for c in cells[:2])
 
 
-@pytest.mark.parametrize("exp", [e for e in mk.EXPERIMENTS if e.file not in ("kaggle_rq2_mvp.ipynb", "kaggle_w6_mvp_20.ipynb")], ids=lambda e: e.file)
+@pytest.mark.parametrize("exp", [e for e in mk.EXPERIMENTS if e.file not in ("kaggle_rq2_mvp.ipynb", "kaggle_w6_mvp_20.ipynb", "kaggle_e8_source_label.ipynb")], ids=lambda e: e.file)
 def test_other_notebooks_have_no_pip_pins(exp):
     assert not any("PIP_PINS" in c for c in _code_cells(REPO / "notebooks" / "kaggle" / exp.file))
 
@@ -445,3 +448,30 @@ def test_cmd_run_stops_with_code_2_when_staging_fails(tmp_path, monkeypatch, cap
     job = kj.Job("x", "b", "w", shards=[["-c", "raise SystemExit(9)"]], outputs=[], stage=[("src/none.csv", "dst/n.csv", "0" * 64)])
     assert kj.cmd_run(job, None, tmp_path / "logs") == 2
     assert "CHÉP ĐẦU VÀO KHÔNG ĐẠT" in capsys.readouterr().out
+
+
+# ------------------------------------------------------------------ E8 của bài 2 (26/12/2026): nhãn nguồn là giới tính
+def test_e8_jobs_repeat_the_two_permuted_label_jobs_with_another_source_label():
+    """Mỗi JOB E8 chạy đúng lưới của rq4_h4b_noihc (nhánh mvp) và qd182_d3_shuffled (nhánh d3); chỉ nhãn nguồn và thư mục ra khác."""
+    parse = lambda s: _load(REPO / s[0]).parse_args(s[1:])  # noqa: E731
+    skip = {"shuffle_source_labels", "source_label", "out", "n_jobs"}
+    grid = lambda a: {k: v for k, v in vars(a).items() if k not in skip}  # noqa: E731
+    old = [parse(kj.JOBS["rq4_h4b_noihc"].shards[0]), parse(kj.JOBS["qd182_d3_shuffled"].shards[0])]
+    for mode, label in (("sexlabel", "sex"), ("sexbalanced", "sex_balanced")):
+        job = kj.JOBS[f"e8_{mode}"]
+        new = [parse(s) for s in job.shards]
+        assert [grid(a) for a in new] == [grid(a) for a in old] and all(a.source_label == label and not a.shuffle_source_labels for a in new)
+        assert [a.out for a in new] == [f"RQ2_mvp_{mode}", f"RQ2_d3_{mode}"] and job.outputs == [f"{a.out}/{d}" for a in new for d in kj.GEO]
+        assert job.gates == [["scripts/check_e8_gate.py", "--mode", mode]] and job.parallel == 2 and sum(a.n_jobs for a in new) == 4
+
+
+def test_e8_jobs_pin_versions_and_need_the_main_run():
+    gate = kj.JOBS["e8_gate"]
+    a = _load(REPO / gate.shards[0][0]).parse_args(gate.shards[0][1:])
+    assert a.source_label == "class" and a.datasets == ["gse10245"] and a.n_t == ["5"] and a.arms == ["mvp", "d3"] and a.out == "RQ2_e8_gate"
+    for name in ("e8_gate", "e8_sexlabel", "e8_sexbalanced"):
+        job = kj.JOBS[name]
+        assert job.restore_from == ["rq2_mvp"] and set(job.pin_versions) == {f"RQ2_mvp/{d}/config.json" for d in kj.GEO}
+        assert {f"RQ2_mvp/{d}/rq2_mvp_per_run.csv" for d in kj.GEO} <= set(job.requires)
+        script = _load(REPO / job.gates[0][0])
+        assert script.parse_args(job.gates[0][1:]).mode == name.removeprefix("e8_").replace("gate", "class")

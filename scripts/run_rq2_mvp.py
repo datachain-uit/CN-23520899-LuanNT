@@ -23,6 +23,10 @@ select_time_s là thời gian của cả đường k (cùng giá trị cho mọi
 Đầu ra: results/survey_v2/RQ2_mvp/<cohort>/{rq2_mvp_per_run.csv, rq2_mvp_gamma_path.csv, rq2_mvp_selected_genes.csv, rq2_source_pi.csv, config.json}
 và rq2_mvp_scores.csv khi có --save-scores. Resume theo (split, subset, n_t, gamma, prefilter_space, k) với dòng fixed, (split, subset, n_t, k) với
 hai dòng quy tắc, (split, subset, n_t, method, k) với nhánh đối chứng.
+
+Đối chứng E8 của bài 2 (--source-label, đặt ra ngày 26/12/2026, sau khi đã xem kết quả chính và kết quả nhãn nguồn xáo): nhãn của NGUỒN là giới tính ghi trong
+metadata.csv của TCGA (female = 0, male = 1) thay cho LUAD / LUSC. Nhãn của đích, bản chia, k, γ, seed, bộ phân loại không đổi. "sex" dùng đủ 1016 mẫu;
+"sex_balanced" giữ cùng số nam và nữ trong từng loại mô học (738 mẫu), nên giới tính không còn liên quan tới mô học trên nguồn. Cần --out riêng.
 """
 
 from __future__ import annotations
@@ -42,7 +46,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 from survey_v2 import config as C  # noqa: E402
 from survey_v2.classify import evaluate_panel  # noqa: E402
-from survey_v2.data import drop_genes, load_dataset, sha256, variance_prefilter  # noqa: E402
+from survey_v2.data import _read_metadata, drop_genes, load_dataset, sha256, variance_prefilter  # noqa: E402
 from survey_v2.fewshot import build_fewshot_manifest, fewshot_runs, n_t_sort_key, validate_fewshot_manifest  # noqa: E402
 from survey_v2.mvp import EARLY_SEED, EARLY_TARGET_FRACTION, GAMMA_MARGIN, L1_C_GRID_RULE, PI_EPSILON, early_split, gamma_path, pick_gamma, pick_gamma_positive, select_weighted, source_stability  # noqa: E402
 from survey_v2.panels import all_fixed_panels, panel_indices  # noqa: E402
@@ -56,6 +60,7 @@ ARM_KEY = ["split", "subset", "n_t", "method", "k"]
 GAMMA_GRID = (0.0, 0.5, 1.0, 2.0)
 GAMMA_RULES = ("cv", "fixed")
 ARMS = ("mvp", "d3", "ihc")
+SOURCE_LABELS = ("class", "sex", "sex_balanced")      # E8 (bài 2); xem relabelled_source
 D3_METHODS = ("select_on_source", "pooled")
 D3_N_T = tuple(str(v) for v in C.TRANSFER_N_T)
 D3_SEED_TAG = 77               # seed_for(cid, seed, subset, n_t, k, 77): đúng seed của E7
@@ -90,7 +95,17 @@ def parse_args(argv=None):
                          "nhánh mvp, hoặc d3 cho đối chứng âm QĐ182 (cùng hoán vị)")
     ap.add_argument("--exclude-genes", nargs="+", default=None,
                     help="ablation RQ2: loại các gen này khỏi nguồn và đích trước mọi bước (vd. 4 gen IHC); chỉ nhánh mvp")
+    ap.add_argument("--source-label", choices=SOURCE_LABELS, default="class",
+                    help="E8: nhãn của nguồn. class (mặc định) = LUAD / LUSC; sex = giới tính, đủ mẫu; sex_balanced = giới tính, cân bằng trong từng "
+                         "loại mô học. Khác class: chỉ nhánh mvp, d3 và phải đặt --out riêng")
     args = ap.parse_args(argv)
+    if args.source_label != "class":
+        if args.shuffle_source_labels or args.exclude_genes or args.early_tcga:
+            ap.error("--source-label không dùng cùng --shuffle-source-labels / --exclude-genes / --early-tcga")
+        if not set(args.arms) <= {"mvp", "d3"}:
+            ap.error("--source-label sex / sex_balanced chỉ dùng với --arms mvp và/hoặc d3; nhánh ihc không đọc nguồn")
+        if args.out == ap.get_default("out"):
+            ap.error("--source-label sex / sex_balanced cần --out riêng, để không ghi vào kết quả nhãn thật")
     if args.exclude_genes and args.arms != ["mvp"]:
         ap.error("--exclude-genes chỉ dùng với --arms mvp (nhánh đối chứng của biến thể này không có nghĩa)")
     # QĐ182 (Review 12/11): đối chứng âm cho chuyển giao đơn giản — d3 (select_on_source, pooled) với đúng hoán vị nhãn nguồn của
@@ -403,9 +418,14 @@ def main(argv=None, script=__file__):
     source = load_dataset(DATA_ROOT, args.source, gene_space=None)
     if args.exclude_genes:
         source = drop_genes(source, args.exclude_genes)
+    label_info = {}
+    if args.source_label != "class":
+        source, label_info = relabelled_source(source, args.source_label)
     for name in args.datasets:
         ds, out = load_dataset(DATA_ROOT, name), results_dir(args.out, name)
-        src, extra = source, {}
+        src, extra = source, dict(label_info)
+        if label_info:
+            guard_source_label(out, args.source_label)
         if args.exclude_genes:
             ds = drop_genes(ds, args.exclude_genes)
             extra.update({"excluded_genes": ds.notes["excluded_genes"], "excluded_genes_not_found": ds.notes["excluded_genes_not_found"],
@@ -417,6 +437,9 @@ def main(argv=None, script=__file__):
 
 
 SHUFFLE_SEED_TAG = 21
+SEX_CODE = {"female": 0, "male": 1}
+SEX_BALANCE_SEED_TAG = 22      # seed_for(cid của nguồn, 0, 0, 22): một tập 738 mẫu, dùng chung cho mọi cohort đích
+SOURCE_LABEL_FILE = "source_label.txt"
 
 
 def shuffled_source(source, cid: int):
@@ -426,6 +449,54 @@ def shuffled_source(source, cid: int):
     out = replace(source, y=y, notes={**source.notes, "labels_shuffled": True})
     return out, {"source_labels_shuffled": True, "shuffle_seed": int(seed), "shuffle_rule": f"numpy default_rng(seed_for(cid, 0, 0, {SHUFFLE_SEED_TAG})).permutation(y)",
                  "shuffle_label_agreement": float(np.mean(y == source.y))}
+
+
+def relabelled_source(source, which: str):
+    """E8: bản sao của nguồn với nhãn là giới tính trong metadata.csv (female = 0, male = 1). Biểu hiện không đổi.
+
+    which = "sex": mọi mẫu. which = "sex_balanced": trong mỗi loại mô học giữ min(số nữ, số nam) mẫu mỗi giới, rút không hoàn lại với seed cố định,
+    thứ tự mẫu của nguồn được giữ. Dừng khi có mẫu thiếu giới tính. Trả về (nguồn mới, thông tin ghi vào config.json)."""
+    if which not in SOURCE_LABELS or which == "class":
+        raise ValueError(f"source label không hợp lệ: {which}")
+    meta, _ = _read_metadata(source.data_dir / "metadata.csv")
+    meta.index = meta.index.astype(str)
+    if "sex" not in meta.columns:
+        raise ValueError(f"{source.name}: metadata.csv không có cột sex")
+    sex = meta["sex"].reindex([str(s) for s in source.sample_ids]).astype(str).str.strip().str.lower()
+    if not sex.isin(list(SEX_CODE)).all():
+        raise ValueError(f"{source.name}: {int((~sex.isin(list(SEX_CODE))).sum())} mẫu không ghi female / male")
+    y = sex.map(SEX_CODE).to_numpy(dtype=int)
+    keep, seed = np.arange(source.n), None
+    if which == "sex_balanced":
+        seed = C.seed_for(C.cohort_id(source.name), 0, 0, SEX_BALANCE_SEED_TAG)
+        rng = np.random.default_rng(seed)
+        parts = []
+        for c in (0, 1):
+            cells = [np.flatnonzero((source.y == c) & (y == s)) for s in (0, 1)]
+            size = min(len(i) for i in cells)
+            parts += [rng.choice(i, size=size, replace=False) for i in cells]
+        keep = np.sort(np.concatenate(parts))
+    y, histology = y[keep], source.y[keep]
+    out = replace(source, X=np.ascontiguousarray(source.X[keep]), y=y, groups=source.groups[keep], sample_ids=source.sample_ids[keep],
+                  notes={**source.notes, "source_label": which})
+    counts = {name: int((y == code).sum()) for name, code in SEX_CODE.items()}
+    by_class = {cls: {name: int(((histology == c) & (y == code)).sum()) for name, code in SEX_CODE.items()} for c, cls in ((0, "LUAD"), (1, "LUSC"))}
+    return out, {"source_label": which, "source_label_code": dict(SEX_CODE), "source_label_counts": counts, "source_label_by_class": by_class,
+                 "source_label_class_agreement": float(np.mean(y == histology)), "source_label_seed": seed,
+                 "source_label_note": "E8, đặt ra 26/12/2026 sau khi đã xem kết quả chính và kết quả nhãn nguồn xáo"}
+
+
+def guard_source_label(out: Path, which: str) -> None:
+    """Thư mục kết quả chỉ thuộc một nhãn nguồn. load_or_compute_pi() đọc lại rq2_source_pi.csv khi trùng danh sách gen, nên hai nhãn chung thư mục
+    sẽ dùng nhầm π của nhau."""
+    marker = out / SOURCE_LABEL_FILE
+    if marker.exists():
+        found = marker.read_text(encoding="utf-8").strip()
+        if found != which:
+            raise SystemExit(f"{out}: thư mục thuộc --source-label {found}, không phải {which}. Dùng --out khác")
+    elif (out / "rq2_source_pi.csv").exists():
+        raise SystemExit(f"{out}: đã có rq2_source_pi.csv của lần chạy khác. Dùng --out khác")
+    marker.write_text(which + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
