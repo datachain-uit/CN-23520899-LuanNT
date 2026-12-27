@@ -65,6 +65,7 @@ K_AVG = (2, 3, 5)
 K_ALL = (2, 3, 4, 5, 10)
 METRICS = ("auroc", "bacc", "mcc", "logloss", "brier")
 TOL = 1e-12
+ROUND_DECIMALS = 12                                # E2: |Δ_s| làm tròn trước khi xếp hạng
 MARGIN = 0.01
 ALPHA = 0.05
 N_BOOT = 2000
@@ -344,16 +345,24 @@ def split_values(pairs: pd.DataFrame, ks=K_AVG, strict: bool = True) -> pd.DataF
 
 # ------------------------------------------------------------------------------------------------- kiểm định, nhãn (như B1 của survey)
 def wilcoxon_two_sided(d: np.ndarray) -> float:
-    """Wilcoxon dấu hạng hai phía, phân phối chính xác khi không có hạng hoà; mọi Δ = 0 -> p = 1 (survey_v2/revision.py, B1)."""
+    """Wilcoxon dấu hạng hai phía, phân phối chính xác kể cả khi có hạng hoà (phiếu 25/12/2026, E2 / Y202); mọi Δ = 0 -> p = 1.
+
+    Δ làm tròn tới 1e−12 trước khi bỏ số 0 và xếp hạng, để sai số dấu phẩy động không phân định hạng hoà. Phân phối của W⁺ có điều kiện
+    trên các hạng (trung bình khi hoà): cộng dồn từng hạng nhân đôi (số nguyên). Không hoà thì trùng method="exact" của scipy."""
     d = np.asarray(d, dtype=float)
-    d = d[~np.isnan(d)]
+    d = np.round(d[~np.isnan(d)], ROUND_DECIMALS)
     if len(d) == 0:
         return np.nan
-    if np.all(d == 0):
+    d = d[d != 0]
+    if len(d) == 0:
         return 1.0
-    nz = d[d != 0]
-    method = "exact" if len(np.unique(np.abs(nz))) == len(nz) else "approx"
-    return float(st.wilcoxon(d, alternative="two-sided", method=method, zero_method="wilcox").pvalue)
+    ranks = np.rint(2 * st.rankdata(np.abs(d))).astype(int)
+    counts = np.zeros(ranks.sum() + 1)
+    counts[0] = 1.0
+    for r in ranks:
+        counts[r:] = counts[r:] + counts[:-r]
+    w = int(ranks[d > 0].sum())
+    return float(min(1.0, 2 * min(counts[: w + 1].sum(), counts[w:].sum()) / counts.sum()))
 
 
 def seed_of(*parts) -> int:
@@ -578,7 +587,7 @@ def main(argv=None, script=__file__) -> int:
         tables[key].to_csv(out / f"{name}.csv", index=False, encoding="utf-8-sig")
     cfg.update({"k_avg": list(K_AVG), "k_descriptive": list(K_ALL), "n_t": list(N_T), "n_splits": N_SPLITS, "n_subsets": N_SUBSETS,
                 "registered": [list(x) for x in REGISTERED], "descriptive": [list(x) for x in DESCRIPTIVE], "arms": {k: list(v) for k, v in ARMS.items()},
-                "test": "Wilcoxon dấu hạng hai phía (exact khi không hoà hạng), Holm trong từng so sánh qua các ô cohort × n_T",
+                "test": "Wilcoxon dấu hạng hai phía, Δ làm tròn 1e−12, phân phối chính xác có hạng hoà (E2, phiếu 25/12/2026); Holm trong từng so sánh qua các ô cohort × n_T",
                 "bootstrap": "phân vị, theo lần chia; gộp: cùng vòng, rút lần chia độc lập trong từng cohort", "n_boot": args.n_boot,
                 "seed_rule": "CRC32('w6|<bảng>|<khoá>')", "margin": MARGIN, "alpha": ALPHA, "labels": list(LABELS), "pool_gpl570": list(GPL570),
                 "decisions": tables["decisions"][["rule", "outcome", "detail"]].to_dict("records"), "limitation": LIMITATION,

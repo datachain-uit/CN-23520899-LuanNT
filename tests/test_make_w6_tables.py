@@ -143,6 +143,25 @@ def test_wilcoxon_all_zero_is_one_and_exact_otherwise():
     assert m.wilcoxon_two_sided(d) == pytest.approx(2 / 2 ** 20)     # mọi Δ > 0, không hoà hạng: p chính xác = 2·(1/2)^20
 
 
+def test_wilcoxon_matches_enumeration_when_ranks_tie():
+    from itertools import product
+
+    from scipy.stats import rankdata
+
+    d = np.array([0.01, 0.01, -0.02, 0.03, 0.03, 0.03, -0.01, 0.05])
+    r = rankdata(np.abs(d))
+    w = r[d > 0].sum()
+    null = np.array([sum(x for x, s in zip(r, signs) if s) for signs in product((0, 1), repeat=len(d))])
+    want = min(1.0, 2 * min((null >= w).mean(), (null <= w).mean()))
+    assert m.wilcoxon_two_sided(d) == pytest.approx(want, abs=1e-15)
+
+
+def test_wilcoxon_ignores_floating_point_noise():
+    d = np.array([0.01, 0.01, -0.02, 0.03, 0.03, 0.03, -0.01, 0.05, 0.0])
+    noise = np.array([1, -2, 3, -1, 2, 0, -3, 1, 2]) * 1e-17
+    assert m.wilcoxon_two_sided(d + noise) == m.wilcoxon_two_sided(d)
+
+
 def test_split_values_average_subsets_and_k_2_3_5_only():
     rows = []
     for split in range(m.N_SPLITS):
